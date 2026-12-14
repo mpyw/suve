@@ -3,7 +3,6 @@ package staging_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -16,10 +15,6 @@ import (
 	"github.com/mpyw/suve/internal/provider/providermock"
 	"github.com/mpyw/suve/internal/staging"
 )
-
-func paramNotFound(name string) error {
-	return fmt.Errorf("%w: %s", provider.ErrNotFound, name)
-}
 
 func TestParamStrategy_BasicMethods(t *testing.T) {
 	t.Parallel()
@@ -151,7 +146,7 @@ func TestParamStrategy_Apply(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, paramNotFound("/app/param")
+				return nil, notFoundError("/app/param")
 			},
 		}
 
@@ -460,7 +455,7 @@ func TestParamStrategy_FetchCurrentValue(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, paramNotFound("/app/param")
+				return nil, notFoundError("/app/param")
 			},
 		}
 
@@ -632,7 +627,7 @@ func TestParamStrategy_FetchLastModified(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, paramNotFound("/app/param")
+				return nil, notFoundError("/app/param")
 			},
 		}
 
@@ -730,7 +725,7 @@ func TestParamStrategy_Apply_DeleteAlreadyDeleted(t *testing.T) {
 
 	mock := &providermock.Store{
 		DeleteFunc: func(_ context.Context, name string, _ ...provider.DeleteOption) error {
-			return paramNotFound(name)
+			return notFoundError(name)
 		},
 	}
 
@@ -897,7 +892,7 @@ func TestParamStrategy_FetchCurrentTags(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, paramNotFound("/app/nonexistent")
+				return nil, notFoundError("/app/nonexistent")
 			},
 		}
 

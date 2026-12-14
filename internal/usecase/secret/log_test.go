@@ -46,8 +46,8 @@ func TestLogUseCase_Execute(t *testing.T) {
 	versions := []domain.Version{
 		// Unsorted, multi-valued staging labels: all must surface, sorted (#419).
 		{ID: "v3", Labels: []string{"custom", "AWSCURRENT"}, Current: true, Created: &now},
-		{ID: "v2", Labels: []string{"AWSPREVIOUS"}, Created: tp(now, -time.Hour)},
-		{ID: "v1", Created: tp(now, -2*time.Hour)},
+		{ID: "v2", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+		{ID: "v1", Created: new(now.Add(-2 * time.Hour))},
 	}
 	values := map[string]string{"v1": "value1", "v2": "value2", "v3": "value3"}
 
@@ -78,7 +78,7 @@ func TestLogUseCase_Execute_State(t *testing.T) {
 		{ID: "2", State: "enabled", Created: &now, Tags: []domain.Tag{{Key: "env", Value: "prod"}}},
 		// The adapter decides which version is current; the use case never infers
 		// it from position or labels, so a non-newest mark is honored as-is.
-		{ID: "1", State: "disabled", Current: true, Created: tp(now, -time.Hour)},
+		{ID: "1", State: "disabled", Current: true, Created: new(now.Add(-time.Hour))},
 	}
 	values := map[string]string{"1": "value1", "2": "value2"}
 
@@ -133,7 +133,7 @@ func TestLogUseCase_Execute_Reverse(t *testing.T) {
 	now := time.Now()
 	versions := []domain.Version{
 		{ID: "v2", Labels: []string{"AWSCURRENT"}, Created: &now},
-		{ID: "v1", Labels: []string{"AWSPREVIOUS"}, Created: tp(now, -time.Hour)},
+		{ID: "v1", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
 	}
 
 	uc := &secret.LogUseCase{Reader: logStore(versions, map[string]string{}, nil)}
@@ -152,8 +152,8 @@ func TestLogUseCase_Execute_MaxResults(t *testing.T) {
 	now := time.Now()
 	versions := []domain.Version{
 		{ID: "v3", Created: &now},
-		{ID: "v2", Created: tp(now, -time.Hour)},
-		{ID: "v1", Created: tp(now, -2*time.Hour)},
+		{ID: "v2", Created: new(now.Add(-time.Hour))},
+		{ID: "v1", Created: new(now.Add(-2 * time.Hour))},
 	}
 
 	uc := &secret.LogUseCase{Reader: logStore(versions, map[string]string{}, nil)}
@@ -171,8 +171,8 @@ func TestLogUseCase_Execute_SinceUntil(t *testing.T) {
 	now := time.Now()
 	versions := []domain.Version{
 		{ID: "newest", Created: &now},
-		{ID: "middle", Created: tp(now, -time.Hour)},
-		{ID: "oldest", Created: tp(now, -3*time.Hour)},
+		{ID: "middle", Created: new(now.Add(-time.Hour))},
+		{ID: "oldest", Created: new(now.Add(-3 * time.Hour))},
 	}
 
 	uc := &secret.LogUseCase{Reader: logStore(versions, map[string]string{}, nil)}
@@ -180,8 +180,8 @@ func TestLogUseCase_Execute_SinceUntil(t *testing.T) {
 	output, err := uc.Execute(t.Context(), secret.LogInput{
 		Name:       "my-secret",
 		MaxResults: 10,
-		Since:      tp(now, -90*time.Minute),
-		Until:      tp(now, -30*time.Minute),
+		Since:      new(now.Add(-90 * time.Minute)),
+		Until:      new(now.Add(-30 * time.Minute)),
 	})
 	require.NoError(t, err)
 	require.Len(t, output.Entries, 1)
@@ -198,8 +198,8 @@ func TestLogUseCase_Execute_FilterBeforeCount(t *testing.T) {
 	now := time.Now()
 	versions := []domain.Version{
 		{ID: "newest", Created: &now},
-		{ID: "middle", Created: tp(now, -2*time.Hour)},
-		{ID: "oldest", Created: tp(now, -3*time.Hour)},
+		{ID: "middle", Created: new(now.Add(-2 * time.Hour))},
+		{ID: "oldest", Created: new(now.Add(-3 * time.Hour))},
 	}
 
 	uc := &secret.LogUseCase{Reader: logStore(versions, map[string]string{}, nil)}
@@ -207,7 +207,7 @@ func TestLogUseCase_Execute_FilterBeforeCount(t *testing.T) {
 	output, err := uc.Execute(t.Context(), secret.LogInput{
 		Name:       "my-secret",
 		MaxResults: 1,
-		Until:      tp(now, -time.Hour),
+		Until:      new(now.Add(-time.Hour)),
 	})
 	require.NoError(t, err)
 	require.Len(t, output.Entries, 1)
@@ -222,7 +222,7 @@ func TestLogUseCase_Execute_PartialFetchError(t *testing.T) {
 	now := time.Now()
 	versions := []domain.Version{
 		{ID: "v2", Created: &now},
-		{ID: "v1", Created: tp(now, -time.Hour)},
+		{ID: "v1", Created: new(now.Add(-time.Hour))},
 	}
 
 	uc := &secret.LogUseCase{Reader: logStore(
@@ -237,11 +237,4 @@ func TestLogUseCase_Execute_PartialFetchError(t *testing.T) {
 	require.NoError(t, output.Entries[0].Error)
 	assert.Equal(t, "value2", output.Entries[0].Value)
 	require.Error(t, output.Entries[1].Error)
-}
-
-// lo returns a pointer to now+delta, a small local time-pointer helper.
-func tp(now time.Time, delta time.Duration) *time.Time {
-	t := now.Add(delta)
-
-	return &t
 }

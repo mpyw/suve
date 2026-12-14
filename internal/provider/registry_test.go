@@ -10,11 +10,12 @@ import (
 	"github.com/mpyw/suve/internal/provider"
 )
 
-// fakeFactory is a tiny in-test Factory. It reports KindSecret as unsupported
-// to exercise the ErrUnsupportedKind path without any real (or AWS) store.
-type fakeFactory struct{}
+// fakeRegistryFactory is a tiny in-test Factory. It reports KindSecret as
+// unsupported to exercise the ErrUnsupportedKind path without any real (or
+// AWS) store.
+type fakeRegistryFactory struct{}
 
-func (fakeFactory) Store(_ context.Context, _ provider.Scope, kind provider.Kind) (provider.Store, error) {
+func (fakeRegistryFactory) Store(_ context.Context, _ provider.Scope, kind provider.Kind) (provider.Store, error) {
 	if kind == provider.KindSecret {
 		return nil, provider.ErrUnsupportedKind
 	}
@@ -26,7 +27,7 @@ func TestRegistry_StoreSuccess(t *testing.T) {
 	t.Parallel()
 
 	reg := provider.NewRegistry()
-	reg.Register(provider.ProviderAWS, fakeFactory{})
+	reg.Register(provider.ProviderAWS, fakeRegistryFactory{})
 
 	store, err := reg.Store(t.Context(), provider.Scope{Provider: provider.ProviderAWS}, provider.KindParam)
 
@@ -49,7 +50,7 @@ func TestRegistry_StoreUnsupportedKind(t *testing.T) {
 	t.Parallel()
 
 	reg := provider.NewRegistry()
-	reg.Register(provider.ProviderAWS, fakeFactory{})
+	reg.Register(provider.ProviderAWS, fakeRegistryFactory{})
 
 	_, err := reg.Store(t.Context(), provider.Scope{Provider: provider.ProviderAWS}, provider.KindSecret)
 
@@ -61,8 +62,8 @@ func TestRegistry_RegisterOverwrites(t *testing.T) {
 	t.Parallel()
 
 	reg := provider.NewRegistry()
-	reg.Register(provider.ProviderAWS, fakeFactory{})
-	reg.Register(provider.ProviderAWS, fakeFactory{})
+	reg.Register(provider.ProviderAWS, fakeRegistryFactory{})
+	reg.Register(provider.ProviderAWS, fakeRegistryFactory{})
 
 	_, err := reg.Store(t.Context(), provider.Scope{Provider: provider.ProviderAWS}, provider.KindSecret)
 

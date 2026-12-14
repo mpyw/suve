@@ -18,11 +18,6 @@ import (
 	"github.com/mpyw/suve/internal/staging"
 )
 
-//declscope:shared // shared "not found" error builder used by the azure app config param tests too
-func secretNotFound(name string) error {
-	return fmt.Errorf("%w: %s", provider.ErrNotFound, name)
-}
-
 func TestSecretStrategy_BasicMethods(t *testing.T) {
 	t.Parallel()
 
@@ -382,7 +377,7 @@ func TestSecretStrategy_FetchCurrentValue(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound("my-secret")
+				return nil, notFoundError("my-secret")
 			},
 		}
 
@@ -574,7 +569,7 @@ func TestSecretStrategy_FetchLastModified(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound("my-secret")
+				return nil, notFoundError("my-secret")
 			},
 		}
 
@@ -695,7 +690,7 @@ func TestSecretStrategy_Apply_WithOptions(t *testing.T) {
 
 		mock := &providermock.Store{
 			DeleteFunc: func(_ context.Context, name string, _ ...provider.DeleteOption) error {
-				return secretNotFound(name)
+				return notFoundError(name)
 			},
 		}
 
@@ -865,7 +860,7 @@ func TestSecretStrategy_FetchCurrentTags(t *testing.T) {
 
 		mock := &providermock.Store{
 			GetFunc: func(_ context.Context, _ string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound("nonexistent-secret")
+				return nil, notFoundError("nonexistent-secret")
 			},
 		}
 

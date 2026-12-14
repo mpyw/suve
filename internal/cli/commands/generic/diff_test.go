@@ -92,7 +92,7 @@ func paramDiffStore(byRef map[string]*domain.Entry) *providermock.Store {
 	}
 }
 
-func paramVersionSpec(v int64) *version.NumericSpec {
+func diffParamSpec(v int64) *version.NumericSpec {
 	return &version.NumericSpec{Name: "/app/param", Absolute: version.NumericAbsolute{Version: new(v)}}
 }
 
@@ -110,7 +110,7 @@ func TestDiffRunParam(t *testing.T) {
 	}{
 		{
 			name:  "diff between two versions",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			store: paramDiffStore(map[string]*domain.Entry{
 				"1": {Name: "/app/param", Value: "old-value", Version: domain.Version{ID: "1"}},
 				"2": {Name: "/app/param", Value: "new-value", Version: domain.Version{ID: "2"}},
@@ -123,7 +123,7 @@ func TestDiffRunParam(t *testing.T) {
 		},
 		{
 			name:  "no diff when same content",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			store: paramDiffStore(map[string]*domain.Entry{
 				"1": {Name: "/app/param", Value: "same-value", Version: domain.Version{ID: "1"}},
 				"2": {Name: "/app/param", Value: "same-value", Version: domain.Version{ID: "2"}},
@@ -135,7 +135,7 @@ func TestDiffRunParam(t *testing.T) {
 		},
 		{
 			name:  "error getting first version",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			store: paramDiffStore(map[string]*domain.Entry{
 				"2": {Name: "/app/param", Value: "value", Version: domain.Version{ID: "2"}},
 			}),
@@ -143,7 +143,7 @@ func TestDiffRunParam(t *testing.T) {
 		},
 		{
 			name:  "error getting second version",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			store: paramDiffStore(map[string]*domain.Entry{
 				"1": {Name: "/app/param", Value: "value", Version: domain.Version{ID: "1"}},
 			}),
@@ -151,7 +151,7 @@ func TestDiffRunParam(t *testing.T) {
 		},
 		{
 			name:  "json format with valid JSON values",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			opts: generic.DiffOptions{ParseJSON: true},
 			store: paramDiffStore(map[string]*domain.Entry{
 				"1": {Name: "/app/param", Value: `{"key":"old"}`, Version: domain.Version{ID: "1"}},
@@ -165,7 +165,7 @@ func TestDiffRunParam(t *testing.T) {
 		},
 		{
 			name:  "json format with non-JSON values warns",
-			spec1: paramVersionSpec(1), spec2: paramVersionSpec(2),
+			spec1: diffParamSpec(1), spec2: diffParamSpec(2),
 			opts: generic.DiffOptions{ParseJSON: true},
 			store: paramDiffStore(map[string]*domain.Entry{
 				"1": {Name: "/app/param", Value: "not json", Version: domain.Version{ID: "1"}},
@@ -310,7 +310,7 @@ func secretDiffStore(entries map[string]*domain.Entry, errs map[string]error) *p
 	}
 }
 
-func prevCurrSpecs() (*version.OpaqueSpec, *version.OpaqueSpec) {
+func prevCurrDiffSpecs() (*version.OpaqueSpec, *version.OpaqueSpec) {
 	return &version.OpaqueSpec{Name: "my-secret", Absolute: version.OpaqueAbsolute{Label: new("AWSPREVIOUS")}},
 		&version.OpaqueSpec{Name: "my-secret", Absolute: version.OpaqueAbsolute{Label: new("AWSCURRENT")}}
 }
@@ -318,7 +318,7 @@ func prevCurrSpecs() (*version.OpaqueSpec, *version.OpaqueSpec) {
 func TestDiffRunSecret(t *testing.T) {
 	t.Parallel()
 
-	spec1, spec2 := prevCurrSpecs()
+	spec1, spec2 := prevCurrDiffSpecs()
 
 	tests := []struct {
 		name    string

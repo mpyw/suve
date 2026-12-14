@@ -573,8 +573,8 @@ func TestLogRunParam(t *testing.T) {
 // === secret log ===
 
 const (
-	testVersionID1 = "version-id-1"
-	testVersionID2 = "version-id-2"
+	secretLogVersionID1 = "version-id-1"
+	secretLogVersionID2 = "version-id-2"
 )
 
 // secretLogStore builds a mock reader whose History returns the given versions
@@ -600,12 +600,6 @@ func secretLogStore(
 			return &domain.Entry{Value: values[id], Version: domain.Version{ID: id}}, nil
 		},
 	}
-}
-
-func at(now time.Time, d time.Duration) *time.Time {
-	tt := now.Add(d)
-
-	return &tt
 }
 
 func runSecretLog(
@@ -642,7 +636,7 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			store: secretLogStore([]domain.Version{
 				{ID: "v2", Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: "v1", Labels: []string{"AWSPREVIOUS"}, Created: at(now, -time.Hour)},
+				{ID: "v1", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -655,9 +649,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: testVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: at(now, -time.Hour)},
-			}, map[string]string{testVersionID1: "old-value", testVersionID2: "new-value"}, nil, nil),
+				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "-old-value")
@@ -693,7 +687,7 @@ func TestLogRunSecret(t *testing.T) {
 			opts: generic.LogOptions{Reverse: true},
 			store: secretLogStore([]domain.Version{
 				{ID: "version-2", Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: "version-1", Labels: []string{"AWSPREVIOUS"}, Created: at(now, -time.Hour)},
+				{ID: "version-1", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -746,7 +740,7 @@ func TestLogRunSecret(t *testing.T) {
 			opts: generic.LogOptions{ShowPatch: true},
 			store: secretLogStore([]domain.Version{
 				{ID: "v2", Created: &now},
-				{ID: "v1", Created: at(now, -time.Hour)},
+				{ID: "v1", Created: new(now.Add(-time.Hour))},
 			}, nil, map[string]error{"v1": errors.New("access denied"), "v2": errors.New("access denied")}, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -759,9 +753,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Reverse: true},
 			opts: generic.LogOptions{ShowPatch: true, Reverse: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Created: &now},
-				{ID: testVersionID1, Created: at(now, -time.Hour)},
-			}, map[string]string{testVersionID1: "old-value", testVersionID2: "new-value"}, nil, nil),
+				{ID: secretLogVersionID2, Created: &now},
+				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "Version")
@@ -772,9 +766,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true, ParseJSON: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Created: &now},
-				{ID: testVersionID1, Created: at(now, -time.Hour)},
-			}, map[string]string{testVersionID1: `{"key":"old"}`, testVersionID2: `{"key":"new"}`}, nil, nil),
+				{ID: secretLogVersionID2, Created: &now},
+				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{secretLogVersionID1: `{"key":"old"}`, secretLogVersionID2: `{"key":"new"}`}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "Version")
@@ -785,9 +779,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true, ParseJSON: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Created: &now},
-				{ID: testVersionID1, Created: at(now, -time.Hour)},
-			}, map[string]string{testVersionID1: "not json", testVersionID2: "also not json"}, nil, nil),
+				{ID: secretLogVersionID2, Created: &now},
+				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{secretLogVersionID1: "not json", secretLogVersionID2: "also not json"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "-not json")
@@ -799,8 +793,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Oneline: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: testVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: at(now, -time.Hour)},
+				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -814,8 +808,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Oneline: true},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: testVersionID1},
+				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: secretLogVersionID1},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -824,10 +818,10 @@ func TestLogRunSecret(t *testing.T) {
 		},
 		{
 			name: "filter by since date",
-			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: at(now, -30*time.Minute)},
+			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: new(now.Add(-30 * time.Minute))},
 			store: secretLogStore([]domain.Version{
 				{ID: "new-version", Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: "old-version", Labels: []string{"AWSPREVIOUS"}, Created: at(now, -2*time.Hour)},
+				{ID: "old-version", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-2 * time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -837,10 +831,10 @@ func TestLogRunSecret(t *testing.T) {
 		},
 		{
 			name: "filter by until date",
-			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Until: at(now, -30*time.Minute)},
+			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Until: new(now.Add(-30 * time.Minute))},
 			store: secretLogStore([]domain.Version{
 				{ID: "new-version", Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: "old-version", Labels: []string{"AWSPREVIOUS"}, Created: at(now, -2*time.Hour)},
+				{ID: "old-version", Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-2 * time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -852,12 +846,12 @@ func TestLogRunSecret(t *testing.T) {
 			name: "filter by since and until date",
 			req: generic.LogRequest{
 				Name: "my-secret", MaxResults: 10,
-				Since: at(now, -90*time.Minute), Until: at(now, -30*time.Minute),
+				Since: new(now.Add(-90 * time.Minute)), Until: new(now.Add(-30 * time.Minute)),
 			},
 			store: secretLogStore([]domain.Version{
 				{ID: "newest-ver", Created: &now},
-				{ID: "middle-ver", Created: at(now, -time.Hour)},
-				{ID: "oldest-ver", Created: at(now, -3*time.Hour)},
+				{ID: "middle-ver", Created: new(now.Add(-time.Hour))},
+				{ID: "oldest-ver", Created: new(now.Add(-3 * time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -868,10 +862,10 @@ func TestLogRunSecret(t *testing.T) {
 		},
 		{
 			name: "filter excludes all versions",
-			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: at(now, time.Hour)},
+			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: new(now.Add(time.Hour))},
 			store: secretLogStore([]domain.Version{
 				{ID: "v2", Created: &now},
-				{ID: "v1", Created: at(now, -time.Hour)},
+				{ID: "v1", Created: new(now.Add(-time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -880,7 +874,7 @@ func TestLogRunSecret(t *testing.T) {
 		},
 		{
 			name: "filter skips versions without CreatedDate",
-			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: at(now, -30*time.Minute)},
+			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Since: new(now.Add(-30 * time.Minute))},
 			store: secretLogStore([]domain.Version{
 				{ID: "new-version", Labels: []string{"AWSCURRENT"}, Created: &now},
 				{ID: "no-date-ver"},
@@ -896,9 +890,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: testVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: at(now, -time.Hour)},
-			}, map[string]string{testVersionID1: "old-value", testVersionID2: "new-value"}, nil, nil),
+				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"versionId"`)
@@ -912,8 +906,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID1, Labels: []string{"AWSCURRENT"}, Created: &now},
-			}, nil, map[string]error{testVersionID1: errors.New("access denied")}, nil),
+				{ID: secretLogVersionID1, Labels: []string{"AWSCURRENT"}, Created: &now},
+			}, nil, map[string]error{secretLogVersionID1: errors.New("access denied")}, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"error"`)
@@ -925,8 +919,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: testVersionID1},
-			}, map[string]string{testVersionID1: "secret-value"}, nil, nil),
+				{ID: secretLogVersionID1},
+			}, map[string]string{secretLogVersionID1: "secret-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"versionId"`)

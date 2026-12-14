@@ -35,18 +35,19 @@ func TestNewVersionRef_EmptyIDIsLatest(t *testing.T) {
 	assert.Empty(t, ref.ID())
 }
 
-// sampleWriteOption / sampleDeleteOption prove the marker interfaces are
-// satisfiable from outside the provider package by embedding the markers.
-type sampleWriteOption struct{ provider.WriteOptionMarker }
+// sampleProviderWriteOption / sampleProviderDeleteOption prove the marker
+// interfaces are satisfiable from outside the provider package by embedding
+// the markers.
+type sampleProviderWriteOption struct{ provider.WriteOptionMarker }
 
-type sampleDeleteOption struct{ provider.DeleteOptionMarker }
+type sampleProviderDeleteOption struct{ provider.DeleteOptionMarker }
 
 func TestOptionMarkers_SatisfyInterfaces(t *testing.T) {
 	t.Parallel()
 
 	var (
-		w provider.WriteOption  = sampleWriteOption{}
-		d provider.DeleteOption = sampleDeleteOption{}
+		w provider.WriteOption  = sampleProviderWriteOption{}
+		d provider.DeleteOption = sampleProviderDeleteOption{}
 	)
 
 	assert.NotNil(t, w)
