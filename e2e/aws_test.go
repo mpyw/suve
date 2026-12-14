@@ -17,7 +17,7 @@ import (
 	"github.com/mpyw/suve/internal/staging/store/file"
 )
 
-func getEndpoint() string {
+func awsEndpoint() string {
 	// Single full-URL knob. Host/manual runs get the default localhost URL; the
 	// in-container (compose.test.yaml) runner sets it to http://localstack:4566
 	// to reach the emulator by service name over the closed compose network.
@@ -28,13 +28,13 @@ func getEndpoint() string {
 	return "http://localhost:4566"
 }
 
-// setupEnv sets up environment variables for localstack.
+// setupAWSEnv sets up environment variables for localstack.
 //
 //declscope:shared // shared with the TUI suite
-func setupEnv(t *testing.T) {
+func setupAWSEnv(t *testing.T) {
 	t.Helper()
 
-	endpoint := getEndpoint()
+	endpoint := awsEndpoint()
 
 	// Set AWS environment variables for localstack
 	t.Setenv("AWS_ENDPOINT_URL", endpoint)
@@ -43,7 +43,7 @@ func setupEnv(t *testing.T) {
 	t.Setenv("AWS_DEFAULT_REGION", "us-east-1")
 }
 
-// newStore creates a new staging store for E2E tests.
+// newAWSStore creates a new staging store for E2E tests.
 // localstack uses account ID "000000000000" and region "us-east-1".
 //
 // It uses NewWorkingStore (not NewStore) so the read path shares the exact key
@@ -54,7 +54,7 @@ func setupEnv(t *testing.T) {
 // plaintext, which is now refused for non-interactive writes without consent.)
 //
 //declscope:shared // shared with the TUI suite
-func newStore() *file.Store {
+func newAWSStore() *file.Store {
 	s, err := file.NewWorkingStore(provider.AWSScope("000000000000", "us-east-1"))
 	if err != nil {
 		panic(err)
@@ -63,8 +63,8 @@ func newStore() *file.Store {
 	return s
 }
 
-// newStoreForAccount creates a staging store for a specific account and region.
-func newStoreForAccount(accountID, region string) *file.Store {
+// newAWSStoreForAccount creates a staging store for a specific account and region.
+func newAWSStoreForAccount(accountID, region string) *file.Store {
 	s, err := file.NewWorkingStore(provider.AWSScope(accountID, region))
 	if err != nil {
 		panic(err)

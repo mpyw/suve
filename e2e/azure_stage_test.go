@@ -487,7 +487,7 @@ func TestAzureAppConfigStage_NamespacedTags(t *testing.T) {
 	setupAzureAppConfig(t)
 	setupTempHome(t)
 
-	if !emulatorHonorsTagWrite(t) {
+	if !azureEmulatorHonorsTagWrite(t) {
 		t.Skip("App Configuration emulator does not persist setting tags; skipping tag-write assertions")
 	}
 

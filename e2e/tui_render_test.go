@@ -14,14 +14,14 @@ import (
 	"github.com/charmbracelet/x/vt"
 )
 
-// renderE2EWidth/renderE2EHeight size the emulator the TUI e2e helpers render
+// renderTUIWidth/renderTUIHeight size the emulator the TUI e2e helpers render
 // into. They are larger than the tests' real terminal (120×34) so replaying a
 // stream drawn for that size never re-wraps a marker across lines: content is
 // placed at the columns it was drawn to and the extra blank columns/rows are
 // trimmed.
 const (
-	renderE2EWidth  = 240
-	renderE2EHeight = 80
+	renderTUIWidth  = 240
+	renderTUIHeight = 80
 )
 
 // renderTUIScreen replays a captured teatest byte stream (or a settled model's
@@ -38,7 +38,7 @@ const (
 func renderTUIScreen(tb testing.TB, raw []byte) string {
 	tb.Helper()
 
-	e := vt.NewEmulator(renderE2EWidth, renderE2EHeight)
+	e := vt.NewEmulator(renderTUIWidth, renderTUIHeight)
 
 	// Drain the emulator's reply pipe: capability queries make it write a response
 	// that would otherwise block forever with no reader. The responses touch no

@@ -72,7 +72,7 @@ func runShow(
 	return buf.String(), err
 }
 
-func mustParseParam(t *testing.T, s string) *version.NumericSpec {
+func mustParseShowSpec(t *testing.T, s string) *version.NumericSpec {
 	t.Helper()
 
 	spec, err := version.AWSParameterStore.Parse(s)
@@ -344,7 +344,7 @@ func TestShowRunParam(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			presenter := cmdparam.NewShowPresenter(tt.store, mustParseParam(t, tt.spec))
+			presenter := cmdparam.NewShowPresenter(tt.store, mustParseShowSpec(t, tt.spec))
 			out, err := runShow(t, presenter, tt.opts)
 
 			if tt.wantErr {
@@ -362,7 +362,7 @@ func TestShowRunParam(t *testing.T) {
 	}
 }
 
-const testARN = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret-AbCdEf"
+const shownARN = "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret-AbCdEf"
 
 //nolint:funlen // Table-driven test with many cases
 func TestShowRunSecret(t *testing.T) {
@@ -385,7 +385,7 @@ func TestShowRunSecret(t *testing.T) {
 				Name:    "my-secret",
 				Value:   "secret-value",
 				Version: domain.Version{ID: "abc123", Labels: []string{"AWSCURRENT"}, Created: &now},
-				Extra:   []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra:   []domain.Field{{Label: "ARN", Value: shownARN}},
 			}),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -414,7 +414,7 @@ func TestShowRunSecret(t *testing.T) {
 				Name:    "my-secret",
 				Value:   `{"zebra":"last","apple":"first"}`,
 				Version: domain.Version{ID: "abc123", Labels: []string{"AWSCURRENT"}, Created: &now},
-				Extra:   []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra:   []domain.Field{{Label: "ARN", Value: shownARN}},
 			}),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -446,7 +446,7 @@ func TestShowRunSecret(t *testing.T) {
 			store: showStore(&domain.Entry{
 				Name:  "my-secret",
 				Value: "secret-value",
-				Extra: []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra: []domain.Field{{Label: "ARN", Value: shownARN}},
 			}),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -463,7 +463,7 @@ func TestShowRunSecret(t *testing.T) {
 			store: showStore(&domain.Entry{
 				Name:  "my-secret",
 				Value: "not json",
-				Extra: []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra: []domain.Field{{Label: "ARN", Value: shownARN}},
 			}),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -522,7 +522,7 @@ func TestShowRunSecret(t *testing.T) {
 				Name:    "my-secret",
 				Value:   "secret-value",
 				Version: domain.Version{ID: "abc123", Labels: []string{"AWSCURRENT"}, Created: &now},
-				Extra:   []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra:   []domain.Field{{Label: "ARN", Value: shownARN}},
 				Tags: []domain.Tag{
 					{Key: "Environment", Value: "production"},
 					{Key: "Team", Value: "backend"},
@@ -546,7 +546,7 @@ func TestShowRunSecret(t *testing.T) {
 				Name:    "my-secret",
 				Value:   "secret-value",
 				Version: domain.Version{ID: "abc123", Labels: []string{"AWSCURRENT"}, Created: &now},
-				Extra:   []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra:   []domain.Field{{Label: "ARN", Value: shownARN}},
 				Tags: []domain.Tag{
 					{Key: "Environment", Value: "production"},
 					{Key: "Team", Value: "backend"},
@@ -568,7 +568,7 @@ func TestShowRunSecret(t *testing.T) {
 			store: showStore(&domain.Entry{
 				Name:  "my-secret",
 				Value: "secret-value",
-				Extra: []domain.Field{{Label: "ARN", Value: testARN}},
+				Extra: []domain.Field{{Label: "ARN", Value: shownARN}},
 			}),
 			check: func(t *testing.T, output string) {
 				t.Helper()

@@ -21,14 +21,14 @@ import (
 	"github.com/mpyw/suve/internal/staging/store/file"
 )
 
-// newGoogleCloudStore creates a working staging store keyed by the given Google
+// newGcloudStore creates a working staging store keyed by the given Google
 // Cloud project, matching the scope the `gcloud stage` commands resolve.
 // The project parameter is kept even though every caller currently passes the
 // same "suve-e2e" value: it is what ties the store to a scope, and hardcoding it
 // here would hide that seam from the tests that document it.
 //
 //declscope:shared // shared with the TUI suite
-func newGoogleCloudStore(project string) *file.Store { //nolint:unparam // scope seam, see above
+func newGcloudStore(project string) *file.Store { //nolint:unparam // scope seam, see above
 	s, err := file.NewWorkingStore(provider.GoogleCloudScope(project))
 	if err != nil {
 		panic(err)
@@ -40,10 +40,10 @@ func newGoogleCloudStore(project string) *file.Store { //nolint:unparam // scope
 // TestGoogleCloudStage_Workflow exercises the `suve gcloud stage` staging
 // workflow (status / diff / apply for update, create, and delete) against a
 // local Secret Manager emulator. It is skipped unless the emulator endpoint is
-// configured (see setupGoogleCloud) and uses an isolated temp HOME for the
+// configured (see setupGcloud) and uses an isolated temp HOME for the
 // on-disk staging state.
 func TestGoogleCloudStage_Workflow(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 	setupTempHome(t)
 
 	const (
@@ -68,7 +68,7 @@ func TestGoogleCloudStage_Workflow(t *testing.T) {
 	_, err = runGcloud(t, "secret", "create", deleteName, "to-be-deleted")
 	require.NoError(t, err)
 
-	store := newGoogleCloudStore(project)
+	store := newGcloudStore(project)
 	now := time.Now()
 
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceSecret, staging.EntryKey{Name: updateName}, staging.Entry{
@@ -142,7 +142,7 @@ func TestGoogleCloudStage_Workflow(t *testing.T) {
 // view — #666's fix for the previously silent no-op (the value was accepted and
 // shown in status/diff, then dropped on apply for non-AWS providers).
 func TestGoogleCloudStage_DescriptionApplied(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 	setupTempHome(t)
 
 	const (
@@ -154,7 +154,7 @@ func TestGoogleCloudStage_DescriptionApplied(t *testing.T) {
 	cleanup()
 	t.Cleanup(cleanup)
 
-	store := newGoogleCloudStore(project)
+	store := newGcloudStore(project)
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceSecret, staging.EntryKey{Name: name}, staging.Entry{
 		Operation:   staging.OperationCreate,
 		Value:       lo.ToPtr("created-value"),
@@ -176,12 +176,12 @@ func TestGoogleCloudStage_DescriptionApplied(t *testing.T) {
 // alias, when forced to Google Cloud, resolves the project and drives the same
 // emulator-backed staging store.
 func TestGoogleCloudStage_FlatAliasReachesEmulator(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 	setupTempHome(t)
 
 	const project = "suve-e2e"
 
-	store := newGoogleCloudStore(project)
+	store := newGcloudStore(project)
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceSecret, staging.EntryKey{Name: "suve-e2e-gcloud-flat/secret"}, staging.Entry{
 		Operation: staging.OperationCreate,
 		Value:     lo.ToPtr("v"),
@@ -198,7 +198,7 @@ func TestGoogleCloudStage_FlatAliasReachesEmulator(t *testing.T) {
 // secret-only, so the operation lives directly under `gcloud stage`). It uses an
 // isolated temp HOME so the working staging area starts empty.
 func TestGoogleCloudStage_ExportImport(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 	setupTempHome(t)
 
 	const name = "suve-e2e-gcloud-stage-export-import/secret"

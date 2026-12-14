@@ -99,7 +99,7 @@ func TestAzureParamStrategy_Apply(t *testing.T) {
 
 		store := &providermock.Store{
 			DeleteFunc: func(_ context.Context, name string, _ ...provider.DeleteOption) error {
-				return secretNotFound(name)
+				return notFoundError(name)
 			},
 		}
 		s := staging.NewAzureParamStrategy(store)
@@ -330,7 +330,7 @@ func TestAzureParamStrategy_Fetch(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		tags, err := staging.NewAzureParamStrategy(notFound).FetchCurrentTags(t.Context(), "cfg")
@@ -366,7 +366,7 @@ func TestAzureParamStrategy_Fetch(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		_, err := staging.NewAzureParamStrategy(notFound).FetchCurrentValue(t.Context(), "cfg")

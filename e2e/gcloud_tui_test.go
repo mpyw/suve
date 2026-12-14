@@ -39,8 +39,8 @@ import (
 // whereas the AWS suite reaches it at "3" behind param+secret.
 //
 // The tests share the TUI helpers from aws_tui_test.go (tuiTermWidth/Height,
-// keyRune, waitForScreen, finalScreen) and the gcloud harness from the CLI e2e
-// (setupGoogleCloud, runGcloud, newGoogleCloudStore, setupTempHome). They use the
+// tuiKeyRune, waitForTUIScreen, finalTUIScreen) and the gcloud harness from the CLI e2e
+// (setupGcloud, runGcloud, newGcloudStore, setupTempHome). They use the
 // TestTUIGoogleCloud_* prefix (mirroring AWS's TestTUIAWS_*) so the dedicated
 // e2e-gcloud-tui CI job (filter `-run '^TestTUIGoogleCloud'`) runs them against a
 // FRESH, isolated emulator — disjoint from the e2e-gcloud job (filter
@@ -48,7 +48,7 @@ import (
 // secrets in a shared emulator that contaminate the TUI browser's list.
 // =============================================================================
 
-// gcloudTUIProject is the project id setupGoogleCloud pins (GOOGLE_CLOUD_PROJECT)
+// gcloudTUIProject is the project id setupGcloud pins (GOOGLE_CLOUD_PROJECT)
 // and the scope every gcloud TUI e2e launches with, so the TUI's registry-resolved
 // stores, the staging bucket, and what the test seeds via `runGcloud` all line up.
 const gcloudTUIProject = "suve-e2e"
@@ -80,14 +80,14 @@ func resetGoogleCloudTUISecrets(t *testing.T) {
 	}
 }
 
-// waitGcloudSecretReadable polls the CLI read path until the secret reads back the
+// waitGcloudSecretReadableForTUI polls the CLI read path until the secret reads back the
 // expected value. The TUI builds its OWN gcloud client, and the Secret Manager
 // emulator does not guarantee a write committed by one client is immediately
 // visible to another (nor a create immediately listable/versioned): launching the
 // TUI straight after seeding can therefore race the emulator and surface a spurious
 // "entry not found" under CI load. Gating on a fresh CLI read makes the seeded
 // state visible before the TUI ever lists or reads it.
-func waitGcloudSecretReadable(t *testing.T, name, want string) {
+func waitGcloudSecretReadableForTUI(t *testing.T, name, want string) {
 	t.Helper()
 
 	deadline := time.Now().Add(tuiWaitTimeout)
@@ -127,7 +127,7 @@ func newGoogleCloudTUIModel(t *testing.T) tea.Model {
 // from the emulator. The value is masked until that explicit reveal, and the
 // unselected secret's value is never fetched (so it stays absent from the screen).
 func TestTUIGoogleCloud_SecretBrowse(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 
 	// alpha sorts before bravo, so alpha is the default selection whose value the
 	// `x` reveal fetches.
@@ -148,8 +148,8 @@ func TestTUIGoogleCloud_SecretBrowse(t *testing.T) {
 
 	// Ensure both seeded secrets are visible to a fresh client before the TUI (its
 	// own client) launches and lists them.
-	waitGcloudSecretReadable(t, alphaName, alphaValue)
-	waitGcloudSecretReadable(t, bravoName, bravoValue)
+	waitGcloudSecretReadableForTUI(t, alphaName, alphaValue)
+	waitGcloudSecretReadableForTUI(t, bravoName, bravoValue)
 
 	tm := teatest.NewTestModel(t, newGoogleCloudTUIModel(t),
 		teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
@@ -158,11 +158,11 @@ func TestTUIGoogleCloud_SecretBrowse(t *testing.T) {
 	// and wait for the async fetch+reveal to render the value before capturing —
 	// the reveal triggers a fresh emulator read, so gating on the list alone
 	// would race the masked → revealed transition.
-	waitForScreen(t, tm, alphaName)
-	tm.Send(keyRune('x'))
-	waitForScreen(t, tm, alphaValue)
+	waitForTUIScreen(t, tm, alphaName)
+	tm.Send(tuiKeyRune('x'))
+	waitForTUIScreen(t, tm, alphaValue)
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, alphaName, "the secret browser lists the first seeded secret")
 	assert.Contains(t, screen, bravoName, "the secret browser lists the second seeded secret")
@@ -179,7 +179,7 @@ func TestTUIGoogleCloud_SecretBrowse(t *testing.T) {
 // all history values together (one shared Show toggle, GUI parity, #733). The
 // history fetch is capped at 10 rows (#747); three versions render in full.
 func TestTUIGoogleCloud_SecretHistory(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 
 	const (
 		name  = gcloudTUIHistoryName
@@ -201,7 +201,7 @@ func TestTUIGoogleCloud_SecretHistory(t *testing.T) {
 
 	// Ensure the final seeded version is visible to a fresh client before the TUI
 	// (its own client) launches and lists the secret's versions.
-	waitGcloudSecretReadable(t, name, v3Val)
+	waitGcloudSecretReadableForTUI(t, name, v3Val)
 
 	// Masked capture: drive to the loaded detail/history (the current marker only
 	// renders once the history lands), then read the settled screen without any
@@ -209,9 +209,9 @@ func TestTUIGoogleCloud_SecretHistory(t *testing.T) {
 	masked := func() string {
 		tm := teatest.NewTestModel(t, newGoogleCloudTUIModel(t),
 			teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
-		waitForScreen(t, tm, "current")
+		waitForTUIScreen(t, tm, "current")
 
-		return finalScreen(t, tm)
+		return finalTUIScreen(t, tm)
 	}()
 
 	assert.Contains(t, masked, name, "the secret browser lists the seeded secret")
@@ -226,14 +226,14 @@ func TestTUIGoogleCloud_SecretHistory(t *testing.T) {
 	revealed := func() string {
 		tm := teatest.NewTestModel(t, newGoogleCloudTUIModel(t),
 			teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
-		waitForScreen(t, tm, "current")
-		tm.Send(keyRune('x'))
+		waitForTUIScreen(t, tm, "current")
+		tm.Send(tuiKeyRune('x'))
 		// Wait for the reveal's async fetch to render the deepest (oldest) history
 		// value: v1 rendering proves the whole reveal — current value plus every
 		// history row — landed before we capture, not just the list/detail frame.
-		waitForScreen(t, tm, v1Val)
+		waitForTUIScreen(t, tm, v1Val)
 
-		return finalScreen(t, tm)
+		return finalTUIScreen(t, tm)
 	}()
 
 	assert.Contains(t, revealed, v3Val, "x reveals the current version's value")
@@ -247,7 +247,7 @@ func TestTUIGoogleCloud_SecretHistory(t *testing.T) {
 // value is verified through the CLI `secret show` path, proving the write reached
 // the emulator through the real TUI apply path.
 func TestTUIGoogleCloud_StageApply(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 	setupTempHome(t)
 
 	// The staging store is keychain-encrypted; pin a deterministic data key so the
@@ -269,7 +269,7 @@ func TestTUIGoogleCloud_StageApply(t *testing.T) {
 
 	// Pre-stage an update through the same staging store the TUI reads (matched
 	// scope), mirroring the CLI staging e2e's seeding.
-	store := newGoogleCloudStore(gcloudTUIProject)
+	store := newGcloudStore(gcloudTUIProject)
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceSecret,
 		staging.EntryKey{Name: name}, staging.Entry{
 			Operation: staging.OperationUpdate,
@@ -282,20 +282,20 @@ func TestTUIGoogleCloud_StageApply(t *testing.T) {
 
 	// Jump to the Staging tab (global key "2": [Secret Manager, Staging]) and wait
 	// for the staged entry.
-	tm.Send(keyRune('2'))
-	waitForScreen(t, tm, name)
+	tm.Send(tuiKeyRune('2'))
+	waitForTUIScreen(t, tm, name)
 
 	// Open the apply-all confirmation dialog ("A"), then focus the Apply action
 	// (Down) and confirm (Enter) — the same choreography the AWS TUI apply drives.
-	tm.Send(keyRune('A'))
-	waitForScreen(t, tm, "Ignore conflicts")
+	tm.Send(tuiKeyRune('A'))
+	waitForTUIScreen(t, tm, "Ignore conflicts")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The results view reports the applied entry — the apply has committed to the
 	// emulator by the time this status renders.
-	waitForScreen(t, tm, "updated")
+	waitForTUIScreen(t, tm, "updated")
 
 	// Quit the program directly: the results dialog captures input first (`q` would
 	// go to the dialog, not the shell), and the assertion below is the CLI-verified

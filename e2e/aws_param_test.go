@@ -30,7 +30,7 @@ import (
 // TestAWSParam_FullWorkflow tests the complete SSM Parameter Store workflow:
 // create → show → show --raw → update → log → diff → list → delete → verify deletion.
 func TestAWSParam_FullWorkflow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/basic/param"
 
@@ -161,7 +161,7 @@ func TestAWSParam_FullWorkflow(t *testing.T) {
 
 // TestAWSParam_VersionSpecifiers tests SSM Parameter Store version specifier syntax.
 func TestAWSParam_VersionSpecifiers(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/version/param"
 
@@ -224,7 +224,7 @@ func TestAWSParam_VersionSpecifiers(t *testing.T) {
 
 // TestAWSParam_ParseJSONFlag tests the --parse-json/-j flag for formatting.
 func TestAWSParam_ParseJSONFlag(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/json/param"
 
@@ -266,7 +266,7 @@ func TestAWSParam_ParseJSONFlag(t *testing.T) {
 
 // TestAWSParam_StagingWorkflow tests the complete SSM Parameter Store staging workflow.
 func TestAWSParam_StagingWorkflow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/workflow/param"
@@ -285,7 +285,7 @@ func TestAWSParam_StagingWorkflow(t *testing.T) {
 
 	// 2. Stage a new value (using store directly since edit requires interactive editor)
 	t.Run("stage-edit", func(t *testing.T) {
-		store := newStore()
+		store := newAWSStore()
 		err := store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 			Operation: staging.OperationUpdate,
 			Value:     lo.ToPtr("staged-value"),
@@ -377,7 +377,7 @@ func TestAWSParam_StagingWorkflow(t *testing.T) {
 // orphan tag change. Applying must delete the parameter and finish clean rather
 // than persistently failing when ApplyTags runs against the deleted resource.
 func TestAWSParam_StagingTagThenDeleteApply(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/tag-delete/param"
@@ -428,7 +428,7 @@ func TestAWSParam_StagingTagThenDeleteApply(t *testing.T) {
 
 // TestAWSParam_StagingAdd tests staging a new parameter (create operation).
 func TestAWSParam_StagingAdd(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/add/newparam"
@@ -441,7 +441,7 @@ func TestAWSParam_StagingAdd(t *testing.T) {
 
 	// 1. Stage add (using store directly since add requires interactive editor)
 	t.Run("stage-add", func(t *testing.T) {
-		store := newStore()
+		store := newAWSStore()
 		err := store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 			Operation: staging.OperationCreate,
 			Value:     lo.ToPtr("new-param-value"),
@@ -475,7 +475,7 @@ func TestAWSParam_StagingAdd(t *testing.T) {
 
 // TestAWSParam_StagingResetWithVersion tests resetting to a specific version.
 func TestAWSParam_StagingResetWithVersion(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/reset-version/param"
@@ -511,7 +511,7 @@ func TestAWSParam_StagingResetWithVersion(t *testing.T) {
 
 	// 3. Verify staged value is from version 1
 	t.Run("verify-staged", func(t *testing.T) {
-		store := newStore()
+		store := newAWSStore()
 		entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName, Namespace: ""})
 		require.NoError(t, err)
 		require.NotNil(t, entry.Value)
@@ -534,7 +534,7 @@ func TestAWSParam_StagingResetWithVersion(t *testing.T) {
 
 // TestAWSParam_StagingResetAll tests resetting all staged changes.
 func TestAWSParam_StagingResetAll(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	param1 := "/suve-e2e-staging/reset-all/param1"
@@ -553,7 +553,7 @@ func TestAWSParam_StagingResetAll(t *testing.T) {
 	_, _, _ = runCommand(t, cmdparam.CreateCommand(), param2, "value2")
 
 	// Stage both
-	store := newStore()
+	store := newAWSStore()
 	_ = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: param1}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr("staged1"),
@@ -593,7 +593,7 @@ func TestAWSParam_StagingResetAll(t *testing.T) {
 
 // TestAWSParam_StagingApplySingle tests applying a single parameter.
 func TestAWSParam_StagingApplySingle(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	param1 := "/suve-e2e-staging/apply-single/param1"
@@ -612,7 +612,7 @@ func TestAWSParam_StagingApplySingle(t *testing.T) {
 	_, _, _ = runCommand(t, cmdparam.CreateCommand(), param2, "original2")
 
 	// Stage both
-	store := newStore()
+	store := newAWSStore()
 	_ = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: param1}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr("staged1"),
@@ -655,7 +655,7 @@ func TestAWSParam_StagingApplySingle(t *testing.T) {
 
 // TestAWSParam_ErrorCases tests various error scenarios.
 func TestAWSParam_ErrorCases(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// Show non-existent parameter
 	t.Run("show-nonexistent", func(t *testing.T) {
@@ -699,7 +699,7 @@ func TestAWSParam_ErrorCases(t *testing.T) {
 
 // TestAWSParam_SpecialCharactersInValue tests values with special characters.
 func TestAWSParam_SpecialCharactersInValue(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/special/param"
 
@@ -737,7 +737,7 @@ func TestAWSParam_SpecialCharactersInValue(t *testing.T) {
 
 // TestAWSParam_LongValue tests handling of long parameter values.
 func TestAWSParam_LongValue(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/long/param"
 
@@ -764,7 +764,7 @@ func TestAWSParam_LongValue(t *testing.T) {
 
 // TestAWSParam_StagingAddViaCLI tests the stage add command via CLI (with value argument).
 func TestAWSParam_StagingAddViaCLI(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/add-cli/param"
@@ -808,7 +808,7 @@ func TestAWSParam_StagingAddViaCLI(t *testing.T) {
 // TestAWSParam_StagingReEditKeepsDescription covers #990: re-staging an edit
 // without --description keeps the description staged by an earlier edit.
 func TestAWSParam_StagingReEditKeepsDescription(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/re-edit-description/param"
@@ -827,7 +827,7 @@ func TestAWSParam_StagingReEditKeepsDescription(t *testing.T) {
 	_, _, err = runSubCommand(t, aws.StageParamCommand(), "edit", paramName, "v2")
 	require.NoError(t, err)
 
-	entry, err := newStore().GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
+	entry, err := newAWSStore().GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
 	require.NoError(t, err)
 	assert.Equal(t, "v2", lo.FromPtr(entry.Value))
 	assert.Equal(t, "staged description", lo.FromPtr(entry.Description))
@@ -838,7 +838,7 @@ func TestAWSParam_StagingReEditKeepsDescription(t *testing.T) {
 // update together with its staged tags, so the next apply does not fail on a
 // tag change for a missing parameter.
 func TestAWSParam_StagingDiffVanishedDiscardsTags(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/diff-vanished-tags/param"
@@ -864,7 +864,7 @@ func TestAWSParam_StagingDiffVanishedDiscardsTags(t *testing.T) {
 	_, _, err = runSubCommand(t, aws.StageParamCommand(), "diff")
 	require.NoError(t, err)
 
-	store := newStore()
+	store := newAWSStore()
 	_, err = store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
 	require.ErrorIs(t, err, staging.ErrNotStaged)
 	_, err = store.GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
@@ -879,7 +879,7 @@ func TestAWSParam_StagingDiffVanishedDiscardsTags(t *testing.T) {
 // (no staged entry) on a parameter deleted out of band is discarded by stage
 // diff, so the next stage apply has no failing tag apply left.
 func TestAWSParam_StagingDiffVanishedDiscardsTagOnly(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/diff-vanished-tag-only/param"
@@ -902,7 +902,7 @@ func TestAWSParam_StagingDiffVanishedDiscardsTagOnly(t *testing.T) {
 	_, _, err = runSubCommand(t, aws.StageParamCommand(), "diff")
 	require.NoError(t, err)
 
-	_, err = newStore().GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
+	_, err = newAWSStore().GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
 	require.ErrorIs(t, err, staging.ErrNotStaged)
 
 	stdout, _, err := runSubCommand(t, aws.StageParamCommand(), "apply", "--yes")
@@ -912,7 +912,7 @@ func TestAWSParam_StagingDiffVanishedDiscardsTagOnly(t *testing.T) {
 
 // TestAWSParam_StagingAddWithOptions tests stage add with description and stage tag for tags.
 func TestAWSParam_StagingAddWithOptions(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/add-options/param"
@@ -962,7 +962,7 @@ func TestAWSParam_StagingAddWithOptions(t *testing.T) {
 
 	// Verify staged entry has options
 	t.Run("verify-staged-options", func(t *testing.T) {
-		store := newStore()
+		store := newAWSStore()
 
 		// Verify entry
 		entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName, Namespace: ""})
@@ -992,7 +992,7 @@ func TestAWSParam_StagingAddWithOptions(t *testing.T) {
 
 // TestAWSParam_StagingEditViaCLI tests re-adding (editing) a staged value via CLI.
 func TestAWSParam_StagingEditViaCLI(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/edit-cli/param"
@@ -1030,7 +1030,7 @@ func TestAWSParam_StagingEditViaCLI(t *testing.T) {
 
 // TestAWSParam_StagingDiffViaCLI tests the stage diff command via CLI for various operations.
 func TestAWSParam_StagingDiffViaCLI(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/diff-cli/param"
@@ -1072,7 +1072,7 @@ func TestAWSParam_StagingDiffViaCLI(t *testing.T) {
 
 // TestAWSParam_GlobalDiffWithJSON tests global diff with JSON formatting.
 func TestAWSParam_GlobalDiffWithJSON(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global/json-diff/param"
@@ -1088,7 +1088,7 @@ func TestAWSParam_GlobalDiffWithJSON(t *testing.T) {
 	require.NoError(t, err)
 
 	// Stage update with different JSON
-	store := newStore()
+	store := newAWSStore()
 	err = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr(`{"a":1,"b":2}`),
@@ -1107,7 +1107,7 @@ func TestAWSParam_GlobalDiffWithJSON(t *testing.T) {
 
 // TestAWSParam_OutputOption tests --output=json option on various commands.
 func TestAWSParam_OutputOption(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-output/param"
 
@@ -1172,7 +1172,7 @@ func TestAWSParam_OutputOption(t *testing.T) {
 
 // TestAWSParam_FilterOption tests --filter option on list command.
 func TestAWSParam_FilterOption(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	prefix := "/suve-e2e-filter"
 
@@ -1214,7 +1214,7 @@ func TestAWSParam_FilterOption(t *testing.T) {
 
 // TestAWSParam_ShowOption tests --show option on list command.
 func TestAWSParam_ShowOption(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	prefix := "/suve-e2e-show"
 
@@ -1260,7 +1260,7 @@ func TestAWSParam_ShowOption(t *testing.T) {
 
 // TestAWSParam_StagingAddExistingResourceFails tests that adding an existing resource fails.
 func TestAWSParam_StagingAddExistingResourceFails(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/add-existing/param"
@@ -1286,7 +1286,7 @@ func TestAWSParam_StagingAddExistingResourceFails(t *testing.T) {
 
 // TestAWSParam_StagingDeleteNonExistingResourceFails tests that deleting a non-existing resource fails.
 func TestAWSParam_StagingDeleteNonExistingResourceFails(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/delete-nonexisting/param-does-not-exist"
@@ -1305,7 +1305,7 @@ func TestAWSParam_StagingDeleteNonExistingResourceFails(t *testing.T) {
 
 // TestAWSParam_StagingTagNonExistingResourceFails tests that tagging a non-existing resource fails.
 func TestAWSParam_StagingTagNonExistingResourceFails(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/tag-nonexisting/param-does-not-exist"
@@ -1324,7 +1324,7 @@ func TestAWSParam_StagingTagNonExistingResourceFails(t *testing.T) {
 
 // TestAWSParam_StagingUntagNonExistingResourceFails tests that untagging a non-existing resource fails.
 func TestAWSParam_StagingUntagNonExistingResourceFails(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/untag-nonexisting/param-does-not-exist"
@@ -1343,7 +1343,7 @@ func TestAWSParam_StagingUntagNonExistingResourceFails(t *testing.T) {
 
 // TestAWSParam_StagingDeleteStagedCreateSucceeds tests that deleting a staged CREATE unstages it.
 func TestAWSParam_StagingDeleteStagedCreateSucceeds(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/delete-staged-create/param"
@@ -1387,7 +1387,7 @@ func TestAWSParam_StagingDeleteStagedCreateSucceeds(t *testing.T) {
 
 // TestAWSParam_StagingTagStagedCreateSucceeds tests that tagging a staged CREATE succeeds.
 func TestAWSParam_StagingTagStagedCreateSucceeds(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-staging/tag-staged-create/param"
@@ -1440,7 +1440,7 @@ func TestAWSParam_StagingTagStagedCreateSucceeds(t *testing.T) {
 
 // TestAWSParam_TagAndUntag tests the param tag and untag commands.
 func TestAWSParam_TagAndUntag(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-tag/test-param"
 
@@ -1491,7 +1491,7 @@ func TestAWSParam_TagAndUntag(t *testing.T) {
 
 // TestAWSParam_TagInvalidFormat tests error handling for invalid tag formats.
 func TestAWSParam_TagInvalidFormat(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-tag/invalid-format"
 
@@ -1515,7 +1515,7 @@ func TestAWSParam_TagInvalidFormat(t *testing.T) {
 
 // TestAWSParam_TagNonExistent tests tagging a non-existent parameter.
 func TestAWSParam_TagNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-tag/non-existent"
 
@@ -1530,7 +1530,7 @@ func TestAWSParam_TagNonExistent(t *testing.T) {
 
 // TestAWSParam_UntagNonExistent tests untagging a non-existent parameter.
 func TestAWSParam_UntagNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-untag/non-existent"
 
@@ -1549,7 +1549,7 @@ func TestAWSParam_UntagNonExistent(t *testing.T) {
 
 // TestAWSParam_UpdateWithType tests param update with --type flag.
 func TestAWSParam_UpdateWithType(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-update/type-test"
 
@@ -1591,7 +1591,7 @@ func TestAWSParam_UpdateWithType(t *testing.T) {
 // update (no --type/--secure) keeps the parameter's existing type instead of
 // silently downgrading a SecureString to String (see #738).
 func TestAWSParam_UpdatePreservesTypeWhenUnspecified(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-update/preserve-type-test"
 
@@ -1631,7 +1631,7 @@ func TestAWSParam_UpdatePreservesTypeWhenUnspecified(t *testing.T) {
 
 // TestAWSParam_UpdateConflictingFlags tests error handling for conflicting flags.
 func TestAWSParam_UpdateConflictingFlags(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-update/conflicting-flags"
 
@@ -1655,7 +1655,7 @@ func TestAWSParam_UpdateConflictingFlags(t *testing.T) {
 
 // TestAWSParam_UpdateWithDescription tests param update with description.
 func TestAWSParam_UpdateWithDescription(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-update/description-test"
 
@@ -1679,7 +1679,7 @@ func TestAWSParam_UpdateWithDescription(t *testing.T) {
 
 // TestAWSParam_UpdateNonExistent tests updating a non-existent parameter.
 func TestAWSParam_UpdateNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-update/non-existent"
 
@@ -1693,7 +1693,7 @@ func TestAWSParam_UpdateNonExistent(t *testing.T) {
 
 // TestAWSParam_UpdateMissingArgs tests error handling for missing arguments.
 func TestAWSParam_UpdateMissingArgs(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// No arguments at all
 	t.Run("no-args", func(t *testing.T) {
@@ -1716,7 +1716,7 @@ func TestAWSParam_UpdateMissingArgs(t *testing.T) {
 
 // TestAWSParam_LogWithNumber tests param log with --number flag.
 func TestAWSParam_LogWithNumber(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/num-flag-test"
 
@@ -1759,7 +1759,7 @@ func TestAWSParam_LogWithNumber(t *testing.T) {
 
 // TestAWSParam_LogNonExistent tests log for non-existent parameter.
 func TestAWSParam_LogNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/non-existent"
 
@@ -1773,7 +1773,7 @@ func TestAWSParam_LogNonExistent(t *testing.T) {
 
 // TestAWSParam_LogWithFormat tests param log with different output formats.
 func TestAWSParam_LogWithFormat(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/format-test"
 
@@ -1805,7 +1805,7 @@ func TestAWSParam_LogWithFormat(t *testing.T) {
 
 // TestAWSParam_LogWithPatch tests param log with --patch flag.
 func TestAWSParam_LogWithPatch(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/patch-test"
 
@@ -1835,7 +1835,7 @@ func TestAWSParam_LogWithPatch(t *testing.T) {
 
 // TestAWSParam_LogWithOneline tests param log with --oneline flag.
 func TestAWSParam_LogWithOneline(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/oneline-test"
 
@@ -1866,7 +1866,7 @@ func TestAWSParam_LogWithOneline(t *testing.T) {
 
 // TestAWSParam_LogWithReverse tests param log with --reverse flag.
 func TestAWSParam_LogWithReverse(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/reverse-test"
 
@@ -1892,7 +1892,7 @@ func TestAWSParam_LogWithReverse(t *testing.T) {
 
 // TestAWSParam_LogFlagWarnings tests param log warning messages for conflicting flags.
 func TestAWSParam_LogFlagWarnings(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/warnings-test"
 
@@ -1939,7 +1939,7 @@ func TestAWSParam_LogFlagWarnings(t *testing.T) {
 
 // TestAWSParam_LogWithParseJson tests param log with --parse-json flag.
 func TestAWSParam_LogWithParseJson(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-log/parsejson-test"
 
@@ -1967,7 +1967,7 @@ func TestAWSParam_LogWithParseJson(t *testing.T) {
 
 // TestAWSParam_DiffVersions tests param diff between specific versions.
 func TestAWSParam_DiffVersions(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-diff/versions-test"
 
@@ -2001,7 +2001,7 @@ func TestAWSParam_DiffVersions(t *testing.T) {
 
 // TestAWSParam_DiffNonExistent tests diff for non-existent parameter.
 func TestAWSParam_DiffNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-diff/non-existent"
 
@@ -2015,7 +2015,7 @@ func TestAWSParam_DiffNonExistent(t *testing.T) {
 
 // TestAWSParam_DiffNoChanges tests diff when there are no changes.
 func TestAWSParam_DiffNoChanges(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-diff/no-changes"
 
@@ -2042,7 +2042,7 @@ func TestAWSParam_DiffNoChanges(t *testing.T) {
 
 // TestAWSParam_ShowRaw tests param show with --raw flag.
 func TestAWSParam_ShowRaw(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-show/raw-test"
 	paramValue := "raw-value-with-special-chars\ttab\nnewline"
@@ -2078,7 +2078,7 @@ func TestAWSParam_ShowRaw(t *testing.T) {
 
 // TestAWSParam_ShowWithVersion tests param show with version specifier.
 func TestAWSParam_ShowWithVersion(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-show/version-test"
 
@@ -2109,7 +2109,7 @@ func TestAWSParam_ShowWithVersion(t *testing.T) {
 
 // TestAWSParam_ShowNonExistent tests show for non-existent parameter.
 func TestAWSParam_ShowNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-show/non-existent"
 
@@ -2127,7 +2127,7 @@ func TestAWSParam_ShowNonExistent(t *testing.T) {
 
 // TestAWSParam_CreateAndTag tests creating a param and adding tags after.
 func TestAWSParam_CreateAndTag(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-create/and-tag"
 
@@ -2155,7 +2155,7 @@ func TestAWSParam_CreateAndTag(t *testing.T) {
 
 // TestAWSParam_CreateWithDescription tests param create with description.
 func TestAWSParam_CreateWithDescription(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-create/with-description"
 
@@ -2188,7 +2188,7 @@ func TestAWSParam_CreateWithDescription(t *testing.T) {
 
 // TestAWSParam_CreateDuplicate tests creating a duplicate parameter.
 func TestAWSParam_CreateDuplicate(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-create/duplicate"
 
@@ -2209,7 +2209,7 @@ func TestAWSParam_CreateDuplicate(t *testing.T) {
 
 // TestAWSParam_CreateMissingArgs tests error handling for missing arguments.
 func TestAWSParam_CreateMissingArgs(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// No arguments at all
 	t.Run("no-args", func(t *testing.T) {
@@ -2232,7 +2232,7 @@ func TestAWSParam_CreateMissingArgs(t *testing.T) {
 
 // TestAWSParam_DeleteNonExistent tests deleting a non-existent parameter.
 func TestAWSParam_DeleteNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-delete/non-existent"
 
@@ -2250,7 +2250,7 @@ func TestAWSParam_DeleteNonExistent(t *testing.T) {
 
 // TestAWSParam_ListWithPath tests param list with specific path.
 func TestAWSParam_ListWithPath(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	basePath := "/suve-e2e-list/path-test"
 
@@ -2289,7 +2289,7 @@ func TestAWSParam_ListWithPath(t *testing.T) {
 
 // TestAWSParam_ListWithFilter tests param list with filter.
 func TestAWSParam_ListWithFilter(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	basePath := "/suve-e2e-list/filter-test"
 
@@ -2314,7 +2314,7 @@ func TestAWSParam_ListWithFilter(t *testing.T) {
 
 // TestAWSParam_ListJSON tests param list with JSON output.
 func TestAWSParam_ListJSON(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	basePath := "/suve-e2e-list/json-test"
 
@@ -2346,7 +2346,7 @@ func TestAWSParam_ListJSON(t *testing.T) {
 // TestAWSParam_ExportImport tests the service-specific export -> clear -> import
 // round-trip for parameters.
 func TestAWSParam_ExportImport(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-param-export-import/test"
@@ -2389,7 +2389,7 @@ func TestAWSParam_ExportImport(t *testing.T) {
 
 // TestAWSParam_ExportKeep tests that `export --keep` retains the working area.
 func TestAWSParam_ExportKeep(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-param-export-keep/test"
@@ -2415,7 +2415,7 @@ func TestAWSParam_ExportKeep(t *testing.T) {
 // TestAWSParam_ImportMerge tests that `import --merge` combines the imported file
 // with an existing working entry.
 func TestAWSParam_ImportMerge(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName1 := "/suve-e2e-param-import-merge/param1"
@@ -2448,7 +2448,7 @@ func TestAWSParam_ImportMerge(t *testing.T) {
 // the tags (with a warning), so apply deletes the parameter without then
 // failing a tag apply on it.
 func TestAWSParam_ImportMergeDeleteDropsTags(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-param-import-merge-delete/param"
@@ -2478,7 +2478,7 @@ func TestAWSParam_ImportMergeDeleteDropsTags(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, stderr, "dropped the staged tag changes of "+paramName+": it is staged for deletion")
 
-	_, err = newStore().GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
+	_, err = newAWSStore().GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName})
 	require.ErrorIs(t, err, staging.ErrNotStaged)
 
 	stdout, _, err := runSubCommand(t, aws.StageParamCommand(), "apply", "--yes")
@@ -2490,7 +2490,7 @@ func TestAWSParam_ImportMergeDeleteDropsTags(t *testing.T) {
 // --passphrase-stdin: the payload is encrypted on export and decrypted with the
 // same passphrase on import.
 func TestAWSParam_ExportImportEncrypted(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-param-export-encrypted/test"
@@ -2537,7 +2537,7 @@ func TestAWSParam_ExportImportEncrypted(t *testing.T) {
 // empty stdin is refused instead of writing a plaintext export and clearing the
 // working area (#984).
 func TestAWSParam_ExportEmptyStdinPassphrase(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-param-export-empty-passphrase/test"
@@ -2562,7 +2562,7 @@ func TestAWSParam_ExportEmptyStdinPassphrase(t *testing.T) {
 // TestAWSParam_ImportMissingFile tests that a service-specific import of a
 // non-existent file is a hard error.
 func TestAWSParam_ImportMissingFile(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	_, _, err := runSubCommand(
@@ -2577,7 +2577,7 @@ func TestAWSParam_ImportMissingFile(t *testing.T) {
 // secret never lands in argv/ps or shell history (issue #478). It verifies the
 // value round-trips end to end and that no positional value is required.
 func TestAWSParam_ValueStdin(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/value-stdin/param"
 
@@ -2613,7 +2613,7 @@ func TestAWSParam_ValueStdin(t *testing.T) {
 // non-TTY stdin, read --value-stdin, and apply the stdin value end to end
 // (#985).
 func TestAWSParam_StageValueInput(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-test/stage-value-stdin/param"

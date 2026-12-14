@@ -7,7 +7,6 @@
 package e2e_test
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -30,40 +29,14 @@ import (
 // The update actions read confirmation from the CLI's injected reader
 // (internal.Stdin), so they use runCommandWithStdin. The delete actions read
 // os.Stdin directly, so withOSStdin swaps it for the duration of the call. E2E
-// tests are sequential (setupEnv uses t.Setenv, which forbids t.Parallel), so
+// tests are sequential (setupAWSEnv uses t.Setenv, which forbids t.Parallel), so
 // the process-global os.Stdin swap is safe here.
 // =============================================================================
-
-// withOSStdin temporarily replaces os.Stdin with a pipe preloaded with input,
-// runs fn, then restores the original os.Stdin. Used for the delete actions,
-// whose confirmation prompter reads os.Stdin directly.
-//
-//declscope:shared // shared with the Google Cloud and Azure delete-prompt tests
-func withOSStdin(t *testing.T, input string, fn func()) {
-	t.Helper()
-
-	r, w, err := os.Pipe()
-	require.NoError(t, err)
-
-	_, err = w.WriteString(input)
-	require.NoError(t, err)
-	require.NoError(t, w.Close())
-
-	orig := os.Stdin
-	os.Stdin = r
-
-	defer func() {
-		os.Stdin = orig
-		_ = r.Close()
-	}()
-
-	fn()
-}
 
 // TestAWSParam_UpdateConfirmPrompt drives the param update confirm+diff block
 // (run without --yes) for both the confirm ("y") and abort ("n") paths.
 func TestAWSParam_UpdateConfirmPrompt(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/confirm/update-param"
 
@@ -110,7 +83,7 @@ func TestAWSParam_UpdateConfirmPrompt(t *testing.T) {
 // TestAWSParam_DeleteConfirmPrompt drives the param delete confirm block (run
 // without --yes) for both the abort ("n") and confirm ("y") paths.
 func TestAWSParam_DeleteConfirmPrompt(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	paramName := "/suve-e2e-test/confirm/delete-param"
 
@@ -160,7 +133,7 @@ func TestAWSParam_DeleteConfirmPrompt(t *testing.T) {
 // TestAWSSecret_UpdateConfirmPrompt drives the secret update confirm+diff block
 // (run without --yes) for both the confirm ("y") and abort ("n") paths.
 func TestAWSSecret_UpdateConfirmPrompt(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-test/confirm/update-secret"
 
@@ -206,7 +179,7 @@ func TestAWSSecret_UpdateConfirmPrompt(t *testing.T) {
 // TestAWSSecret_DeleteConfirmPrompt drives the secret delete confirm block (run
 // without --yes) for both the abort ("n") and confirm ("y") paths.
 func TestAWSSecret_DeleteConfirmPrompt(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-test/confirm/delete-secret"
 

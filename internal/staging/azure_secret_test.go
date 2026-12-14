@@ -99,7 +99,7 @@ func TestAzureSecretStrategy_Apply(t *testing.T) {
 
 		store := &providermock.Store{
 			DeleteFunc: func(_ context.Context, name string, _ ...provider.DeleteOption) error {
-				return secretNotFound(name)
+				return notFoundError(name)
 			},
 		}
 		s := staging.NewAzureSecretStrategy(store)
@@ -169,7 +169,7 @@ func TestAzureSecretStrategy_FetchLastModified(t *testing.T) {
 
 		store := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		_, err := staging.NewAzureSecretStrategy(store).FetchLastModified(t.Context(), "sec")
@@ -381,7 +381,7 @@ func TestAzureSecretStrategy_ErrorPaths(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		tags, err := staging.NewAzureSecretStrategy(notFound).FetchCurrentTags(t.Context(), "s")
@@ -409,7 +409,7 @@ func TestAzureSecretStrategy_ErrorPaths(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		_, err := staging.NewAzureSecretStrategy(notFound).FetchCurrentValue(t.Context(), "s")

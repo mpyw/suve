@@ -132,7 +132,7 @@ func TestGoogleCloudSecretStrategy_Apply(t *testing.T) {
 
 		store := &providermock.Store{
 			DeleteFunc: func(_ context.Context, name string, _ ...provider.DeleteOption) error {
-				return secretNotFound(name)
+				return notFoundError(name)
 			},
 		}
 		s := staging.NewGoogleCloudSecretStrategy(store)
@@ -172,7 +172,7 @@ func TestGoogleCloudSecretStrategy_FetchLastModified(t *testing.T) {
 
 		store := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		_, err := staging.NewGoogleCloudSecretStrategy(store).FetchLastModified(t.Context(), "sec")
@@ -375,7 +375,7 @@ func TestGoogleCloudSecretStrategy_ErrorPaths(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		tags, err := staging.NewGoogleCloudSecretStrategy(notFound).FetchCurrentTags(t.Context(), "s")
@@ -403,7 +403,7 @@ func TestGoogleCloudSecretStrategy_ErrorPaths(t *testing.T) {
 
 		notFound := &providermock.Store{
 			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
-				return nil, secretNotFound(name)
+				return nil, notFoundError(name)
 			},
 		}
 		_, err := staging.NewGoogleCloudSecretStrategy(notFound).FetchCurrentValue(t.Context(), "s")
