@@ -34,8 +34,8 @@ import (
 // the CLI e2e suites build real stores. This is the AWS/localstack foundation
 // for #676; Google Cloud and Azure TUI e2e are left as follow-ups.
 //
-// The suite reuses the AWS localstack harness from aws_test.go (setupEnv,
-// newStore) and the closed-network compose runner from compose.test.yaml, which
+// The suite reuses the AWS localstack harness from aws_test.go (setupAWSEnv,
+// newAWSStore) and the closed-network compose runner from compose.test.yaml, which
 // sets SUVE_STAGING_KEY so the staging store never blocks on an OS keychain.
 // =============================================================================
 
@@ -52,7 +52,7 @@ const (
 )
 
 // awsTUIScope is the localstack AWS scope every TUI e2e launches with. It
-// matches newStore()'s scope (account 000000000000, region us-east-1) so the
+// matches newAWSStore()'s scope (account 000000000000, region us-east-1) so the
 // TUI's registry-resolved stores and staging bucket line up with what the test
 // seeds via the CLI and the staging store.
 func awsTUIScope() provider.Scope {
@@ -60,7 +60,7 @@ func awsTUIScope() provider.Scope {
 }
 
 // newTUIModel builds the real TUI model for the launched service tab, wired to
-// registry-backed stores pointed at localstack (via setupEnv's AWS_ENDPOINT_URL).
+// registry-backed stores pointed at localstack (via setupAWSEnv's AWS_ENDPOINT_URL).
 func newTUIModel(t *testing.T, service string) tea.Model {
 	t.Helper()
 
@@ -70,16 +70,16 @@ func newTUIModel(t *testing.T, service string) tea.Model {
 	return model
 }
 
-// keyRune builds a printable key press (matches the tui package's own helper).
-func keyRune(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Text: string(r)} }
+// tuiKeyRune builds a printable key press (matches the tui package's own helper).
+func tuiKeyRune(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Text: string(r)} }
 
-// waitForScreen gates on marker appearing in the RENDERED visible screen, so
+// waitForTUIScreen gates on marker appearing in the RENDERED visible screen, so
 // navigation keys are only sent once the awaited async frame has rendered. It
 // renders the accumulated output through a cell-grid emulator rather than matching
 // the raw stream: CI emits incremental cell-updates that can split a marker across
 // cursor-positioned writes, so a raw bytes.Contains misses text the user plainly
 // sees (the same flake the internal/tui waitFor fixes).
-func waitForScreen(t *testing.T, tm *teatest.TestModel, marker string) {
+func waitForTUIScreen(t *testing.T, tm *teatest.TestModel, marker string) {
 	t.Helper()
 
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool {
@@ -87,16 +87,16 @@ func waitForScreen(t *testing.T, tm *teatest.TestModel, marker string) {
 	}, teatest.WithDuration(tuiWaitTimeout), teatest.WithCheckInterval(50*time.Millisecond))
 }
 
-// finalScreen quits the program and returns the settled final model's screen,
+// finalTUIScreen quits the program and returns the settled final model's screen,
 // rendered through the cell-grid emulator so the returned string is the plain
 // visible screen (no interspersed styling that could split a marker mid-phrase).
 // Rendering the settled View — not the live diff-frame stream — is what makes the
 // assertion deterministic (the tui package's golden harness uses the same
 // discipline for the same reason).
-func finalScreen(t *testing.T, tm *teatest.TestModel) string {
+func finalTUIScreen(t *testing.T, tm *teatest.TestModel) string {
 	t.Helper()
 
-	tm.Send(keyRune('q'))
+	tm.Send(tuiKeyRune('q'))
 
 	fm := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second))
 
@@ -112,7 +112,7 @@ func finalScreen(t *testing.T, tm *teatest.TestModel) string {
 // String type — plaintext on the value-type axis — so their values render
 // unmasked in the detail pane (no masking-policy concern).
 func TestTUIAWS_ParamBrowse(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	const (
 		alphaName  = "/suve-e2e-tui/alpha"
@@ -148,11 +148,11 @@ func TestTUIAWS_ParamBrowse(t *testing.T) {
 	// has landed in the settled model the final screen renders (a gate on the value
 	// cannot close this window: the reload may re-render the same content, which
 	// the terminal's cell diffing emits no new bytes for).
-	waitForScreen(t, tm, alphaName)
-	filterBrowser(t, tm, "/suve-e2e-tui/")
-	settleReload()
+	waitForTUIScreen(t, tm, alphaName)
+	filterTUIBrowser(t, tm, "/suve-e2e-tui/")
+	settleTUIReload()
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, alphaName, "the param browser lists the first seeded entry")
 	assert.Contains(t, screen, bravoName, "the param browser lists the second seeded entry")
@@ -166,7 +166,7 @@ func TestTUIAWS_ParamBrowse(t *testing.T) {
 // (the `x` key, GUI parity), fetches and shows the secret value from localstack.
 // The value is masked until that explicit reveal.
 func TestTUIAWS_SecretBrowse(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	const (
 		secretName  = "suve-e2e-tui/token"
@@ -191,13 +191,13 @@ func TestTUIAWS_SecretBrowse(t *testing.T) {
 	// and wait for the async fetch+reveal to render the value before capturing —
 	// the reveal triggers a fresh emulator read, so gating on the list alone
 	// would race the masked → revealed transition.
-	waitForScreen(t, tm, secretName)
-	filterBrowser(t, tm, "suve-e2e-tui/token")
-	settleReload()
-	tm.Send(keyRune('x'))
-	waitForScreen(t, tm, secretValue)
+	waitForTUIScreen(t, tm, secretName)
+	filterTUIBrowser(t, tm, "suve-e2e-tui/token")
+	settleTUIReload()
+	tm.Send(tuiKeyRune('x'))
+	waitForTUIScreen(t, tm, secretValue)
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, secretName, "the secret browser lists the seeded secret")
 	assert.Contains(t, screen, secretValue,
@@ -210,7 +210,7 @@ func TestTUIAWS_SecretBrowse(t *testing.T) {
 // verified through the CLI show path, proving the write reached localstack
 // through the real TUI apply path.
 func TestTUIAWS_StageApply(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	const (
@@ -229,7 +229,7 @@ func TestTUIAWS_StageApply(t *testing.T) {
 
 	// Pre-stage an update through the same staging store the TUI reads (matched
 	// scope), mirroring the CLI staging e2e's seeding.
-	store := newStore()
+	store := newAWSStore()
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceParam,
 		staging.EntryKey{Name: paramName}, staging.Entry{
 			Operation: staging.OperationUpdate,
@@ -241,21 +241,21 @@ func TestTUIAWS_StageApply(t *testing.T) {
 		teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
 
 	// Jump to the Staging tab (global key "3") and wait for the staged entry.
-	tm.Send(keyRune('3'))
-	waitForScreen(t, tm, paramName)
+	tm.Send(tuiKeyRune('3'))
+	waitForTUIScreen(t, tm, paramName)
 
 	// Open the apply-all confirmation dialog ("A"), then focus the Apply action
 	// (Down) and confirm (Enter) — the same choreography the apply-dialog golden
 	// drives.
-	tm.Send(keyRune('A'))
-	waitForScreen(t, tm, "Ignore conflicts")
+	tm.Send(tuiKeyRune('A'))
+	waitForTUIScreen(t, tm, "Ignore conflicts")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The results view reports the applied entry — the apply has committed to the
 	// emulator by the time this status renders.
-	waitForScreen(t, tm, "updated")
+	waitForTUIScreen(t, tm, "updated")
 
 	// Quit the program directly: the results dialog captures input first (`q`
 	// would go to the dialog, not the shell), and the assertion below is the
@@ -275,7 +275,7 @@ func TestTUIAWS_StageApply(t *testing.T) {
 // off must reject the whole apply, like the CLI's all-service `stage apply`:
 // the secret is neither written nor unstaged.
 func TestTUIAWS_StageApplyAllRejectsOnConflict(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	const (
@@ -301,7 +301,7 @@ func TestTUIAWS_StageApplyAllRejectsOnConflict(t *testing.T) {
 	// after staging" (a conflict). The secret update carries no base, so it is
 	// never a conflict.
 	base := time.Now().Add(-time.Hour)
-	store := newStore()
+	store := newAWSStore()
 	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceParam,
 		staging.EntryKey{Name: paramName}, staging.Entry{
 			Operation:      staging.OperationUpdate,
@@ -319,16 +319,16 @@ func TestTUIAWS_StageApplyAllRejectsOnConflict(t *testing.T) {
 	tm := teatest.NewTestModel(t, newTUIModel(t, string(staging.ServiceParam)),
 		teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
 
-	tm.Send(keyRune('3'))
-	waitForScreen(t, tm, secretName)
+	tm.Send(tuiKeyRune('3'))
+	waitForTUIScreen(t, tm, secretName)
 
-	tm.Send(keyRune('A'))
-	waitForScreen(t, tm, "Ignore conflicts")
+	tm.Send(tuiKeyRune('A'))
+	waitForTUIScreen(t, tm, "Ignore conflicts")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	waitForScreen(t, tm, "conflict: "+paramName)
+	waitForTUIScreen(t, tm, "conflict: "+paramName)
 
 	require.NoError(t, tm.Quit())
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))

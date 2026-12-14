@@ -573,8 +573,8 @@ func TestLogRunParam(t *testing.T) {
 // === secret log ===
 
 const (
-	secretLogVersionID1 = "version-id-1"
-	secretLogVersionID2 = "version-id-2"
+	logVersionID1 = "version-id-1"
+	logVersionID2 = "version-id-2"
 )
 
 // secretLogStore builds a mock reader whose History returns the given versions
@@ -649,9 +649,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
-			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
+				{ID: logVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: logVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{logVersionID1: "old-value", logVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "-old-value")
@@ -753,9 +753,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10, Reverse: true},
 			opts: generic.LogOptions{ShowPatch: true, Reverse: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Created: &now},
-				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
-			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
+				{ID: logVersionID2, Created: &now},
+				{ID: logVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{logVersionID1: "old-value", logVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "Version")
@@ -766,9 +766,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true, ParseJSON: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Created: &now},
-				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
-			}, map[string]string{secretLogVersionID1: `{"key":"old"}`, secretLogVersionID2: `{"key":"new"}`}, nil, nil),
+				{ID: logVersionID2, Created: &now},
+				{ID: logVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{logVersionID1: `{"key":"old"}`, logVersionID2: `{"key":"new"}`}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "Version")
@@ -779,9 +779,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{ShowPatch: true, ParseJSON: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Created: &now},
-				{ID: secretLogVersionID1, Created: new(now.Add(-time.Hour))},
-			}, map[string]string{secretLogVersionID1: "not json", secretLogVersionID2: "also not json"}, nil, nil),
+				{ID: logVersionID2, Created: &now},
+				{ID: logVersionID1, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{logVersionID1: "not json", logVersionID2: "also not json"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, "-not json")
@@ -793,8 +793,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Oneline: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+				{ID: logVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: logVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -808,8 +808,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Oneline: true},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: secretLogVersionID1},
+				{ID: logVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: logVersionID1},
 			}, nil, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
@@ -890,9 +890,9 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
-				{ID: secretLogVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
-			}, map[string]string{secretLogVersionID1: "old-value", secretLogVersionID2: "new-value"}, nil, nil),
+				{ID: logVersionID2, Labels: []string{"AWSCURRENT"}, Created: &now},
+				{ID: logVersionID1, Labels: []string{"AWSPREVIOUS"}, Created: new(now.Add(-time.Hour))},
+			}, map[string]string{logVersionID1: "old-value", logVersionID2: "new-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"versionId"`)
@@ -906,8 +906,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID1, Labels: []string{"AWSCURRENT"}, Created: &now},
-			}, nil, map[string]error{secretLogVersionID1: errors.New("access denied")}, nil),
+				{ID: logVersionID1, Labels: []string{"AWSCURRENT"}, Created: &now},
+			}, nil, map[string]error{logVersionID1: errors.New("access denied")}, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"error"`)
@@ -919,8 +919,8 @@ func TestLogRunSecret(t *testing.T) {
 			req:  generic.LogRequest{Name: "my-secret", MaxResults: 10},
 			opts: generic.LogOptions{Output: output.FormatJSON},
 			store: secretLogStore([]domain.Version{
-				{ID: secretLogVersionID1},
-			}, map[string]string{secretLogVersionID1: "secret-value"}, nil, nil),
+				{ID: logVersionID1},
+			}, map[string]string{logVersionID1: "secret-value"}, nil, nil),
 			check: func(t *testing.T, output string) {
 				t.Helper()
 				assert.Contains(t, output, `"versionId"`)

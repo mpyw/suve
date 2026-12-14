@@ -45,7 +45,7 @@ import (
 //     namespace.
 //
 // The suite reuses the shared TUI teatest harness from aws_tui_test.go
-// (tuiTermWidth/Height, tuiWaitTimeout, keyRune, waitForScreen, finalScreen) and
+// (tuiTermWidth/Height, tuiWaitTimeout, tuiKeyRune, waitForTUIScreen, finalTUIScreen) and
 // the Azure CLI harness from azure_{keyvault,appconfig,stage}_test.go
 // (setupAzureKeyVault/AppConfig, runAzureSecret/Param, setAzureKeyVaultStagingKey).
 // The scope passed to NewE2EModel is the same globally-unique-name scope the CLI
@@ -91,7 +91,7 @@ func newAzureTUIModel(t *testing.T, scope provider.Scope, service string) tea.Mo
 	return model
 }
 
-// filterBrowser types a substring into the browser's filter field and commits it,
+// filterTUIBrowser types a substring into the browser's filter field and commits it,
 // isolating a single target entry so it becomes the selected row. Emulators are
 // shared across a sequential suite, so the browser list can hold other tests'
 // entries: Key Vault deletes are SOFT (lowkey-vault keeps a deleted secret listed
@@ -99,15 +99,15 @@ func newAzureTUIModel(t *testing.T, scope provider.Scope, service string) tea.Mo
 // would then auto-select the first entry rather than the seeded target. Filtering
 // to the target's unique name makes the selection (and thus the detail/history it
 // drives) deterministic regardless of leftovers.
-// The AWS TUI e2e (aws_tui_test.go) reuses this helper and settleReload.
-func filterBrowser(t *testing.T, tm *teatest.TestModel, substr string) {
+// The AWS TUI e2e (aws_tui_test.go) reuses this helper and settleTUIReload.
+func filterTUIBrowser(t *testing.T, tm *teatest.TestModel, substr string) {
 	t.Helper()
 
 	// Focus the filter field, then type the substring rune by rune.
-	tm.Send(keyRune('/'))
+	tm.Send(tuiKeyRune('/'))
 
 	for _, r := range substr {
-		tm.Send(keyRune(r))
+		tm.Send(tuiKeyRune(r))
 	}
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter}) // commit: blur + reload the list
@@ -117,7 +117,7 @@ func filterBrowser(t *testing.T, tm *teatest.TestModel, substr string) {
 	// deterministic — not the return of this function.
 }
 
-// settleReload gives the browser's batched detail+history reload (issued by the
+// settleTUIReload gives the browser's batched detail+history reload (issued by the
 // filter's reselection) a moment to land before the test sends a reveal or
 // compare keystroke. Those two loads are concurrent (tea.Batch) and each resets
 // derived state on arrival — SetValue re-masks the value pane, SetRows clears
@@ -126,7 +126,7 @@ func filterBrowser(t *testing.T, tm *teatest.TestModel, substr string) {
 // close this window: the reload re-renders the SAME content for the (now
 // isolated) entry, which the terminal's cell-level diffing emits no new bytes
 // for, so there is nothing new to wait on. A short settle is the reliable seam.
-func settleReload() { time.Sleep(1500 * time.Millisecond) }
+func settleTUIReload() { time.Sleep(1500 * time.Millisecond) }
 
 // -----------------------------------------------------------------------------
 // Key Vault (secret)
@@ -158,17 +158,17 @@ func TestTUIAzureKeyVault_Browse(t *testing.T) {
 	// it is the selected row (Key Vault's soft-deleted leftovers otherwise share
 	// the list), and let the filter's reselection detail load settle so the value
 	// pane holds the real value before we reveal it.
-	waitForScreen(t, tm, name)
-	filterBrowser(t, tm, "kv-browse")
-	settleReload()
+	waitForTUIScreen(t, tm, name)
+	filterTUIBrowser(t, tm, "kv-browse")
+	settleTUIReload()
 
 	// Explicitly reveal with `x`, then gate on the DETAIL content (the plaintext,
 	// masked by default until this reveal) so the assertion runs only after the
 	// async detail read from the emulator has landed and unmasked.
-	tm.Send(keyRune('x'))
-	waitForScreen(t, tm, value)
+	tm.Send(tuiKeyRune('x'))
+	waitForTUIScreen(t, tm, value)
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, name, "the secret browser lists the seeded secret")
 	assert.Contains(t, screen, value,
@@ -216,9 +216,9 @@ func TestTUIAzureKeyVault_VersionHistoryPerVersionTags(t *testing.T) {
 	// Gate on the list, isolate this test's secret so it is selected (soft-deleted
 	// leftovers otherwise share the list), and let the filter's reselection
 	// detail/history reload settle before revealing.
-	waitForScreen(t, tm, name)
-	filterBrowser(t, tm, "kv-history")
-	settleReload()
+	waitForTUIScreen(t, tm, name)
+	filterTUIBrowser(t, tm, "kv-history")
+	settleTUIReload()
 
 	// Reveal so the per-version value lines show (the shared `x` toggle drives both
 	// the detail value pane and the history value lines), then gate on the older
@@ -227,14 +227,14 @@ func TestTUIAzureKeyVault_VersionHistoryPerVersionTags(t *testing.T) {
 	//
 	// Do NOT gate on "tags: env=prod" here. The tag line is unmasked, so it renders
 	// as soon as the history loads, which can happen before or during the first
-	// waitForScreen above. waitForScreen consumes the output stream, and later
+	// waitForTUIScreen above. waitForTUIScreen consumes the output stream, and later
 	// frames only emit changed cells, so an already-consumed, unchanged tag line
 	// never shows up again and the wait times out. The tag line is asserted on the
 	// settled final screen below instead.
-	tm.Send(keyRune('x'))
-	waitForScreen(t, tm, v1Value)
+	tm.Send(tuiKeyRune('x'))
+	waitForTUIScreen(t, tm, v1Value)
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, "History", "the detail pane renders the version-history section")
 	assert.Contains(t, screen, "current", "the current version is marked in the history")
@@ -278,29 +278,29 @@ func TestTUIAzureKeyVault_Diff(t *testing.T) {
 	// Gate on the list, isolate this test's secret (soft-deleted leftovers
 	// otherwise share the list), and let the filter's reselection detail/history
 	// reload settle so kv-diff's two-version history is loaded before we compare.
-	waitForScreen(t, tm, name)
-	filterBrowser(t, tm, "kv-diff")
-	settleReload()
+	waitForTUIScreen(t, tm, name)
+	filterTUIBrowser(t, tm, "kv-diff")
+	settleTUIReload()
 
 	// Enter compare mode, pick the current row (index 0), move down to the older
 	// row (index 1), pick it, then open the diff. Let the diff page fetch both
 	// versions and render before capturing.
-	tm.Send(keyRune('c'))
-	tm.Send(keyRune(' '))
+	tm.Send(tuiKeyRune('c'))
+	tm.Send(tuiKeyRune(' '))
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
-	tm.Send(keyRune(' '))
+	tm.Send(tuiKeyRune(' '))
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
-	settleReload()
+	settleTUIReload()
 
 	// Gate on the diff page's fetched content landing (the newer version's value)
 	// before capturing, so the assertion never races the diff page's async
 	// two-version fetch on a slow CI runner.
-	waitForScreen(t, tm, v2Value)
+	waitForTUIScreen(t, tm, v2Value)
 
 	// The settled diff page renders both versions' values (revealed by default on
 	// this explicit-compare surface); its side-by-side layout key confirms we are on
 	// the diff page, not the browser.
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, "side-by-side", "the compare flow opened the diff page")
 	assert.Contains(t, screen, v1Value, "the diff shows the older version's value (explicit-reveal surface)")
@@ -360,13 +360,13 @@ func TestTUIAzureKeyVault_StageApply(t *testing.T) {
 
 	// Jump to the Staging tab. Key Vault tabs are [Key Vault, Staging], so the
 	// Staging tab is the second tab (global key "2").
-	tm.Send(keyRune('2'))
-	waitForScreen(t, tm, updateName)
+	tm.Send(tuiKeyRune('2'))
+	waitForTUIScreen(t, tm, updateName)
 
 	// Open the apply-all confirmation dialog ("A"), focus the Apply action (Down),
 	// and confirm (Enter) — the same choreography the AWS TUI apply e2e drives.
-	tm.Send(keyRune('A'))
-	waitForScreen(t, tm, "Ignore conflicts")
+	tm.Send(tuiKeyRune('A'))
+	waitForTUIScreen(t, tm, "Ignore conflicts")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -374,7 +374,7 @@ func TestTUIAzureKeyVault_StageApply(t *testing.T) {
 	// The results view renders once the apply has committed to the emulator. Gate
 	// on the value-update entry's "updated" status line (a results-phase-only,
 	// contiguous marker), the same discipline the AWS TUI apply e2e uses.
-	waitForScreen(t, tm, "updated")
+	waitForTUIScreen(t, tm, "updated")
 
 	// Quit directly: the results dialog captures input first (`q` would go to the
 	// dialog), and the assertions below are the CLI-verified side effects.
@@ -410,14 +410,14 @@ func TestTUIAzureKeyVault_StageApply(t *testing.T) {
 //
 // Together these prove both the "(NULL)" and "dev" badges render and that the null
 // view partitions out the dev-only key.
-// waitAzureParamReadable polls the CLI read path until the App Configuration
+// waitAzureParamReadableForTUI polls the CLI read path until the App Configuration
 // setting reads back the expected value. The TUI builds its OWN App Config client,
 // and the emulator does not guarantee a write committed by one client is
 // immediately visible to another, so launching the TUI straight after seeding can
 // race and surface an empty/still-loading list under CI load. Gating on a fresh CLI
 // read makes the seed visible before the TUI lists it. The trailing args address
 // the setting (name, plus --namespace when the setting is namespaced).
-func waitAzureParamReadable(t *testing.T, want string, args ...string) {
+func waitAzureParamReadableForTUI(t *testing.T, want string, args ...string) {
 	t.Helper()
 
 	deadline := time.Now().Add(tuiWaitTimeout)
@@ -457,17 +457,17 @@ func TestTUIAzureAppConfig_Namespaces(t *testing.T) {
 	require.NoError(t, err)
 
 	// Ensure all three seeds are visible to a fresh client before the TUI launches.
-	waitAzureParamReadable(t, "null-value", shared)
-	waitAzureParamReadable(t, "dev-value", "--namespace", "dev", shared)
-	waitAzureParamReadable(t, "dev-only-value", "--namespace", "dev", devOnly)
+	waitAzureParamReadableForTUI(t, "null-value", shared)
+	waitAzureParamReadableForTUI(t, "dev-value", "--namespace", "dev", shared)
+	waitAzureParamReadableForTUI(t, "dev-only-value", "--namespace", "dev", devOnly)
 
 	t.Run("null-namespace-view-partitions", func(t *testing.T) {
 		tm := teatest.NewTestModel(t, newAzureTUIModel(t, azureAppConfigTUIScope(), string(staging.ServiceParam)),
 			teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
 
-		waitForScreen(t, tm, shared)
+		waitForTUIScreen(t, tm, shared)
 
-		screen := finalScreen(t, tm)
+		screen := finalTUIScreen(t, tm)
 
 		assert.Contains(t, screen, shared, "the null-namespace view lists the null setting")
 		assert.Contains(t, screen, "[(NULL)]",
@@ -483,11 +483,11 @@ func TestTUIAzureAppConfig_Namespaces(t *testing.T) {
 		// Wait for the launch (null) view, then advance the namespace filter one
 		// step (space). The next option always includes the dev entries (it is
 		// either "dev" or the all-namespaces "*"), so the dev-only setting appears.
-		waitForScreen(t, tm, shared)
-		tm.Send(keyRune(' '))
-		waitForScreen(t, tm, devOnly)
+		waitForTUIScreen(t, tm, shared)
+		tm.Send(tuiKeyRune(' '))
+		waitForTUIScreen(t, tm, devOnly)
 
-		screen := finalScreen(t, tm)
+		screen := finalTUIScreen(t, tm)
 
 		assert.Contains(t, screen, devOnly, "advancing the namespace filter reveals the dev-only setting")
 		assert.Contains(t, screen, "[dev]",
@@ -503,9 +503,9 @@ func TestTUIAzureAppConfig_Namespaces(t *testing.T) {
 		tm := teatest.NewTestModel(t, newAzureTUIModel(t, scope, string(staging.ServiceParam)),
 			teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
 
-		waitForScreen(t, tm, devOnly)
+		waitForTUIScreen(t, tm, devOnly)
 
-		screen := finalScreen(t, tm)
+		screen := finalTUIScreen(t, tm)
 
 		assert.Contains(t, screen, "ns: dev", "the header shows the launch namespace filter")
 		assert.Contains(t, screen, "[dev]", "the launch view lists the dev settings")
@@ -535,7 +535,7 @@ func TestTUIAzureAppConfig_DetailNoHistory(t *testing.T) {
 	require.NoError(t, err)
 
 	// Ensure the seed is visible to a fresh client before the TUI launches.
-	waitAzureParamReadable(t, value, "--namespace", "dev", name)
+	waitAzureParamReadableForTUI(t, value, "--namespace", "dev", name)
 
 	tm := teatest.NewTestModel(t, newAzureTUIModel(t, azureAppConfigTUIScope(), string(staging.ServiceParam)),
 		teatest.WithInitialTermSize(tuiTermWidth, tuiTermHeight))
@@ -549,13 +549,13 @@ func TestTUIAzureAppConfig_DetailNoHistory(t *testing.T) {
 	// this setting's unique name so it becomes the selected row, then let the
 	// filter's reselection detail load settle so the value has landed before we
 	// capture — so the assert never races the detail read on a slow CI runner.
-	waitForScreen(t, tm, "ns:")
-	tm.Send(keyRune(' '))
-	waitForScreen(t, tm, name)
-	filterBrowser(t, tm, "ac/detail")
-	settleReload()
+	waitForTUIScreen(t, tm, "ns:")
+	tm.Send(tuiKeyRune(' '))
+	waitForTUIScreen(t, tm, name)
+	filterTUIBrowser(t, tm, "ac/detail")
+	settleTUIReload()
 
-	screen := finalScreen(t, tm)
+	screen := finalTUIScreen(t, tm)
 
 	assert.Contains(t, screen, name, "the browser lists the namespaced setting")
 	assert.Contains(t, screen, value,
@@ -606,18 +606,18 @@ func TestTUIAzureAppConfig_StageNamespace(t *testing.T) {
 
 	// Jump to the Staging tab. App Configuration tabs are [App Configuration,
 	// Staging], so the Staging tab is the second tab (global key "2").
-	tm.Send(keyRune('2'))
-	waitForScreen(t, tm, name)
+	tm.Send(tuiKeyRune('2'))
+	waitForTUIScreen(t, tm, name)
 
-	tm.Send(keyRune('A'))
-	waitForScreen(t, tm, "Ignore conflicts")
+	tm.Send(tuiKeyRune('A'))
+	waitForTUIScreen(t, tm, "Ignore conflicts")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// Gate on the create entry's "created" status line in the results view (a
 	// results-phase-only, contiguous marker).
-	waitForScreen(t, tm, "created")
+	waitForTUIScreen(t, tm, "created")
 
 	require.NoError(t, tm.Quit())
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))

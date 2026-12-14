@@ -38,7 +38,7 @@ func awsStageGlobalConfig() stgcli.GlobalConfig {
 
 // TestAWSGlobal_StageWorkflow tests the global stage commands that work across services.
 func TestAWSGlobal_StageWorkflow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global/param"
@@ -57,7 +57,7 @@ func TestAWSGlobal_StageWorkflow(t *testing.T) {
 	_, _, _ = runCommand(t, cmdsecret.CreateCommand(), secretName, "original-secret")
 
 	// Stage both
-	store := newStore()
+	store := newAWSStore()
 	_ = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr("staged-param"),
@@ -132,7 +132,7 @@ func TestAWSGlobal_StageWorkflow(t *testing.T) {
 
 // TestAWSGlobal_StageResetAll tests global reset --all.
 func TestAWSGlobal_StageResetAll(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global-reset/param"
@@ -150,7 +150,7 @@ func TestAWSGlobal_StageResetAll(t *testing.T) {
 	_, _, _ = runCommand(t, cmdparam.CreateCommand(), paramName, "original")
 	_, _, _ = runCommand(t, cmdsecret.CreateCommand(), secretName, "original")
 
-	store := newStore()
+	store := newAWSStore()
 	_ = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr("staged"),
@@ -198,7 +198,7 @@ func TestAWSGlobal_StageResetAll(t *testing.T) {
 
 // TestAWSGlobal_StageCommand tests the global stage parent command structure.
 func TestAWSGlobal_StageCommand(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	// Test that global stage command has correct subcommands
@@ -220,7 +220,7 @@ func TestAWSGlobal_StageCommand(t *testing.T) {
 
 // TestAWSStaging_ErrorCases tests staging error scenarios.
 func TestAWSStaging_ErrorCases(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	// Push when nothing staged - warning goes to stdout
@@ -263,7 +263,7 @@ func TestAWSStaging_ErrorCases(t *testing.T) {
 
 // TestAWSGlobal_StagingWithTags tests the global stage commands (diff, apply, reset) with tag entries.
 func TestAWSGlobal_StagingWithTags(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global/stage-tags/param"
@@ -279,7 +279,7 @@ func TestAWSGlobal_StagingWithTags(t *testing.T) {
 	require.NoError(t, err)
 
 	// Stage tag changes using the staging store directly
-	store := newStore()
+	store := newAWSStore()
 	err = store.StageTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.TagEntry{
 		Add:      map[string]string{"env": "test", "team": "e2e"},
 		StagedAt: time.Now(),
@@ -329,7 +329,7 @@ func TestAWSGlobal_StagingWithTags(t *testing.T) {
 // since the tags were fetched — the real FetchLastModified returns the
 // parameter's actual (newer) modified time.
 func TestAWSGlobal_TagConflictDetection(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global/tag-conflict/param"
@@ -347,7 +347,7 @@ func TestAWSGlobal_TagConflictDetection(t *testing.T) {
 	// Stage a tag change whose BaseModifiedAt predates the parameter — as if the
 	// remote had been modified since the tags were fetched.
 	past := time.Now().Add(-24 * time.Hour)
-	store := newStore()
+	store := newAWSStore()
 	err = store.StageTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.TagEntry{
 		Add:            map[string]string{"env": "test"},
 		StagedAt:       time.Now(),
@@ -382,7 +382,7 @@ func TestAWSGlobal_TagConflictDetection(t *testing.T) {
 
 // TestAWSGlobal_ResetWithTags tests the global reset command with tag entries.
 func TestAWSGlobal_ResetWithTags(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-global/reset-tags/param"
@@ -398,7 +398,7 @@ func TestAWSGlobal_ResetWithTags(t *testing.T) {
 	require.NoError(t, err)
 
 	// Stage entry and tag changes
-	store := newStore()
+	store := newAWSStore()
 	err = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: paramName}, staging.Entry{
 		Operation: staging.OperationUpdate,
 		Value:     lo.ToPtr("updated-value"),
@@ -435,7 +435,7 @@ func TestAWSGlobal_ResetWithTags(t *testing.T) {
 
 // TestAWSGlobal_ExportImport tests the export -> clear -> import round-trip.
 func TestAWSGlobal_ExportImport(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-export-import/param"
@@ -484,7 +484,7 @@ func TestAWSGlobal_ExportImport(t *testing.T) {
 
 // TestAWSGlobal_ExportKeep tests export --keep retains the working area.
 func TestAWSGlobal_ExportKeep(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-export-keep/param"
@@ -511,7 +511,7 @@ func TestAWSGlobal_ExportKeep(t *testing.T) {
 
 // TestAWSGlobal_ImportMerge tests import --merge combines with the working area.
 func TestAWSGlobal_ImportMerge(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName1 := "/suve-e2e-import-merge/param1"
@@ -548,7 +548,7 @@ func TestAWSGlobal_ImportMerge(t *testing.T) {
 // TestAWSGlobal_ImportScopeMismatch tests that a scope mismatch is refused unless
 // --force is given.
 func TestAWSGlobal_ImportScopeMismatch(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-import-scope/param"
@@ -599,7 +599,7 @@ func TestAWSGlobal_ImportScopeMismatch(t *testing.T) {
 
 // TestAWSGlobal_ExportEmpty tests export when nothing is staged.
 func TestAWSGlobal_ExportEmpty(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	_, _, _ = runCommand(t, stgcli.NewGlobalResetCommand(awsStageGlobalConfig()), "--yes")
@@ -617,7 +617,7 @@ func TestAWSGlobal_ExportEmpty(t *testing.T) {
 // TestAWSGlobal_ExportImportEncrypted tests an encrypted export/import round-trip
 // via --passphrase-stdin.
 func TestAWSGlobal_ExportImportEncrypted(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	paramName := "/suve-e2e-export-encrypted/param"
@@ -657,10 +657,10 @@ func TestAWSGlobal_ExportImportEncrypted(t *testing.T) {
 
 // TestAWSAgentStore_DirectMethods tests agent store methods directly to improve IPC coverage.
 func TestAWSAgentStore_DirectMethods(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 	paramName := "/suve-e2e-direct/test-param"
 
 	// Clean up first
@@ -710,10 +710,10 @@ func TestAWSAgentStore_DirectMethods(t *testing.T) {
 
 // TestAWSAgentStore_TagMethods tests tag-related methods on the agent store.
 func TestAWSAgentStore_TagMethods(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 	paramName := "/suve-e2e-direct/tag-test"
 
 	// Clean up first
@@ -764,10 +764,10 @@ func TestAWSAgentStore_TagMethods(t *testing.T) {
 
 // TestAWSAgentStore_LoadAndWriteState tests Load and WriteState methods.
 func TestAWSAgentStore_LoadAndWriteState(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Clean up first
 	_ = store.UnstageAll(t.Context(), "")
@@ -817,10 +817,10 @@ func TestAWSAgentStore_LoadAndWriteState(t *testing.T) {
 
 // TestAWSAgentStore_DrainMethod tests the Drain method.
 func TestAWSAgentStore_DrainMethod(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 	paramName := "/suve-e2e-direct/drain-test"
 
 	// Clean up first
@@ -871,10 +871,10 @@ func TestAWSAgentStore_DrainMethod(t *testing.T) {
 
 // TestAWSAgentStore_UnstageAll tests UnstageAll with different service filters.
 func TestAWSAgentStore_UnstageAll(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Clean up first
 	_ = store.UnstageAll(t.Context(), "")
@@ -933,10 +933,10 @@ func TestAWSAgentStore_UnstageAll(t *testing.T) {
 
 // TestAWSAgentStore_ListMethods tests ListEntries and ListTags with various states.
 func TestAWSAgentStore_ListMethods(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Clean up first
 	_ = store.UnstageAll(t.Context(), "")
@@ -1015,10 +1015,10 @@ func TestAWSAgentStore_ListMethods(t *testing.T) {
 
 // TestAWSStore_SequentialOperations exercises the store through repeated operations.
 func TestAWSStore_SequentialOperations(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Clean up first
 	_ = store.UnstageAll(t.Context(), "")
@@ -1071,11 +1071,11 @@ func TestAWSStore_SequentialOperations(t *testing.T) {
 
 // TestAWSStore_SeparateAccounts verifies that stores for different accounts are isolated.
 func TestAWSStore_SeparateAccounts(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	// Create store for a different account (isolated staging area).
-	store := newStoreForAccount("999999999999", "ap-northeast-1")
+	store := newAWSStoreForAccount("999999999999", "ap-northeast-1")
 
 	// GetEntry on an empty staging area returns ErrNotStaged.
 	t.Run("get-entry-empty", func(t *testing.T) {
@@ -1098,10 +1098,10 @@ func TestAWSStore_SeparateAccounts(t *testing.T) {
 // TestAWSAgentLifecycle_StatusDoesNotStartAgent verifies that status command
 // returns "No changes staged" without starting the agent when nothing is staged.
 func TestAWSAgentLifecycle_StatusDoesNotStartAgent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Ensure staging is empty
 	_ = store.UnstageAll(t.Context(), "")
@@ -1130,10 +1130,10 @@ func TestAWSAgentLifecycle_StatusDoesNotStartAgent(t *testing.T) {
 // TestAWSAgentLifecycle_DiffDoesNotStartAgent verifies that diff command
 // returns warning without starting the agent when nothing is staged.
 func TestAWSAgentLifecycle_DiffDoesNotStartAgent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Ensure staging is empty
 	_ = store.UnstageAll(t.Context(), "")
@@ -1158,10 +1158,10 @@ func TestAWSAgentLifecycle_DiffDoesNotStartAgent(t *testing.T) {
 // TestAWSAgentLifecycle_ApplyDoesNotStartAgent verifies that apply command
 // returns "No changes staged" without starting the agent when nothing is staged.
 func TestAWSAgentLifecycle_ApplyDoesNotStartAgent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Ensure staging is empty
 	_ = store.UnstageAll(t.Context(), "")
@@ -1184,10 +1184,10 @@ func TestAWSAgentLifecycle_ApplyDoesNotStartAgent(t *testing.T) {
 // TestAWSAgentLifecycle_ResetDoesNotStartAgent verifies that reset command
 // returns "No changes staged" without starting the agent when nothing is staged.
 func TestAWSAgentLifecycle_ResetDoesNotStartAgent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
-	store := newStore()
+	store := newAWSStore()
 
 	// Ensure staging is empty
 	_ = store.UnstageAll(t.Context(), "")

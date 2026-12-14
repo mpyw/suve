@@ -22,12 +22,12 @@ import (
 	gcloudprovider "github.com/mpyw/suve/internal/provider/gcloud"
 )
 
-// setupGoogleCloud skips the test unless the emulator endpoint is configured, and pins a
+// setupGcloud skips the test unless the emulator endpoint is configured, and pins a
 // project id. The endpoint env var itself is provided by the CI job / make
 // target and read by the provider adapter's emulator seam.
 //
 //declscope:shared // shared with the TUI suite
-func setupGoogleCloud(t *testing.T) {
+func setupGcloud(t *testing.T) {
 	t.Helper()
 
 	if os.Getenv(gcloudprovider.EmulatorEnvVar) == "" {
@@ -65,7 +65,7 @@ func runGcloud(t *testing.T, args ...string) (string, error) {
 // unless SUVE_GCLOUD_SECRETMANAGER_ENDPOINT points at a running emulator — see the
 // gcloud-secretmanager service in compose.yaml and the `e2e-gcloud` make target.
 func TestGoogleCloudSecret_FullWorkflow(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 
 	const name = "suve-e2e-gcloud-secret"
 
@@ -164,7 +164,7 @@ func TestGoogleCloudSecret_FullWorkflow(t *testing.T) {
 // read view. This is #666's Google Cloud description support: the flag was
 // previously absent on gcloud, and staged descriptions were silently dropped.
 func TestGoogleCloudSecret_Description(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 
 	const name = "suve-e2e-gcloud-secret-desc"
 
@@ -199,7 +199,7 @@ func TestGoogleCloudSecret_Description(t *testing.T) {
 // TestGoogleCloudSecret_DeleteConfirmTarget verifies the delete confirmation
 // names the Google Cloud project it applies to (#1006). It aborts with "n".
 func TestGoogleCloudSecret_DeleteConfirmTarget(t *testing.T) {
-	setupGoogleCloud(t)
+	setupGcloud(t)
 
 	const name = "suve-e2e-gcloud-confirm-target"
 

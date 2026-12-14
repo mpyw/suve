@@ -137,13 +137,13 @@ func TestAzureAppConfig_FullWorkflow(t *testing.T) {
 	})
 }
 
-// emulatorHonorsTagWrite reports whether the App Configuration emulator persists
+// azureEmulatorHonorsTagWrite reports whether the App Configuration emulator persists
 // setting tags across a tagged PUT. mpyw's fork of tnc1997/azure-app-configuration
 // -emulator may not implement tag storage; the adapter code (GET-merge-PUT +
 // ETag) is correct regardless, so when the fork drops tags this returns false so
 // the tag-write assertions skip with a clear note rather than failing red
 // (relates to #258).
-func emulatorHonorsTagWrite(t *testing.T) bool {
+func azureEmulatorHonorsTagWrite(t *testing.T) bool {
 	t.Helper()
 
 	const probe = "suve/e2e/azure/tag/probe"
@@ -167,12 +167,12 @@ func emulatorHonorsTagWrite(t *testing.T) bool {
 // TestAzureAppConfig_TagWrite exercises the #381 Phase 2 tag write end-to-end:
 // create -> tag -> show reflects the tag -> update value -> tags are PRESERVED
 // -> untag removes it. It is gated on the emulator actually honoring tag write
-// (see emulatorHonorsTagWrite): the adapter is correct either way, so a fork
+// (see azureEmulatorHonorsTagWrite): the adapter is correct either way, so a fork
 // that drops tags skips rather than fails.
 func TestAzureAppConfig_TagWrite(t *testing.T) {
 	setupAzureAppConfig(t)
 
-	if !emulatorHonorsTagWrite(t) {
+	if !azureEmulatorHonorsTagWrite(t) {
 		t.Skip("App Configuration emulator does not persist setting tags; " +
 			"adapter tag write (GET-merge-PUT + ETag) is unit-tested and correct — " +
 			"the emulator fork needs tag storage (relates to #258)")

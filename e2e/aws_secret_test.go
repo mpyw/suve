@@ -29,7 +29,7 @@ import (
 
 // TestAWSSecret_FullWorkflow tests the complete Secrets Manager workflow.
 func TestAWSSecret_FullWorkflow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-test/basic/secret"
 
@@ -170,7 +170,7 @@ func TestAWSSecret_FullWorkflow(t *testing.T) {
 
 // TestAWSSecret_VersionSpecifiers tests Secrets Manager version specifier syntax.
 func TestAWSSecret_VersionSpecifiers(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-test/version/secret"
 
@@ -234,7 +234,7 @@ func TestAWSSecret_VersionSpecifiers(t *testing.T) {
 
 // TestAWSSecret_StagingWorkflow tests the complete Secrets Manager staging workflow.
 func TestAWSSecret_StagingWorkflow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	secretName := "suve-e2e-staging/workflow/secret"
@@ -253,7 +253,7 @@ func TestAWSSecret_StagingWorkflow(t *testing.T) {
 
 	// 2. Stage update
 	t.Run("stage-update", func(t *testing.T) {
-		store := newStore()
+		store := newAWSStore()
 		err := store.StageEntry(t.Context(), staging.ServiceSecret, staging.EntryKey{Name: secretName}, staging.Entry{
 			Operation: staging.OperationUpdate,
 			Value:     lo.ToPtr("staged-secret"),
@@ -322,7 +322,7 @@ func TestAWSSecret_StagingWorkflow(t *testing.T) {
 
 // TestAWSSecret_StagingDeleteOptions tests Secrets Manager staging with delete options.
 func TestAWSSecret_StagingDeleteOptions(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	secretName := "suve-e2e-staging/delete-opts/secret"
@@ -342,7 +342,7 @@ func TestAWSSecret_StagingDeleteOptions(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify options are stored
-		store := newStore()
+		store := newAWSStore()
 		entry, err := store.GetEntry(t.Context(), staging.ServiceSecret, staging.EntryKey{Name: secretName, Namespace: ""})
 		require.NoError(t, err)
 		require.NotNil(t, entry.DeleteOptions)
@@ -353,7 +353,7 @@ func TestAWSSecret_StagingDeleteOptions(t *testing.T) {
 
 // TestAWSSecret_ErrorCases tests various Secrets Manager error scenarios.
 func TestAWSSecret_ErrorCases(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// Show non-existent secret
 	t.Run("show-nonexistent", func(t *testing.T) {
@@ -379,7 +379,7 @@ func TestAWSSecret_ErrorCases(t *testing.T) {
 
 // TestAWSSecret_SpecialCharactersInName tests secret names with special characters.
 func TestAWSSecret_SpecialCharactersInName(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	testCases := []struct {
 		name       string
@@ -410,7 +410,7 @@ func TestAWSSecret_SpecialCharactersInName(t *testing.T) {
 
 // TestAWSSecret_StagingAddViaCLI tests the Secrets Manager stage add command via CLI.
 func TestAWSSecret_StagingAddViaCLI(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	secretName := "suve-e2e-staging/add-cli/secret"
@@ -453,7 +453,7 @@ func TestAWSSecret_StagingAddViaCLI(t *testing.T) {
 
 // TestAWSSecret_StagingAddExistingResourceFails tests that adding an existing secret fails.
 func TestAWSSecret_StagingAddExistingResourceFails(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	secretName := "suve-e2e-staging/add-existing/secret"
@@ -479,7 +479,7 @@ func TestAWSSecret_StagingAddExistingResourceFails(t *testing.T) {
 
 // TestAWSSecret_TagAndUntag tests the secret tag and untag commands.
 func TestAWSSecret_TagAndUntag(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-tag/test-secret"
 
@@ -530,7 +530,7 @@ func TestAWSSecret_TagAndUntag(t *testing.T) {
 
 // TestAWSSecret_TagInvalidFormat tests error handling for invalid tag formats.
 func TestAWSSecret_TagInvalidFormat(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-tag/invalid-format"
 
@@ -554,7 +554,7 @@ func TestAWSSecret_TagInvalidFormat(t *testing.T) {
 
 // TestAWSSecret_TagNonExistent tests tagging a non-existent secret.
 func TestAWSSecret_TagNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-tag/non-existent"
 
@@ -569,7 +569,7 @@ func TestAWSSecret_TagNonExistent(t *testing.T) {
 
 // TestAWSSecret_UntagNonExistent tests untagging a non-existent secret.
 func TestAWSSecret_UntagNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-untag/non-existent"
 
@@ -584,7 +584,7 @@ func TestAWSSecret_UntagNonExistent(t *testing.T) {
 
 // TestAWSSecret_UpdateNonExistent tests updating a non-existent secret.
 func TestAWSSecret_UpdateNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-update/non-existent"
 
@@ -598,7 +598,7 @@ func TestAWSSecret_UpdateNonExistent(t *testing.T) {
 
 // TestAWSSecret_UpdateMissingArgs tests error handling for missing arguments.
 func TestAWSSecret_UpdateMissingArgs(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// No arguments at all
 	t.Run("no-args", func(t *testing.T) {
@@ -617,7 +617,7 @@ func TestAWSSecret_UpdateMissingArgs(t *testing.T) {
 
 // TestAWSSecret_LogNonExistent tests log for non-existent secret.
 func TestAWSSecret_LogNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-log/non-existent"
 
@@ -631,7 +631,7 @@ func TestAWSSecret_LogNonExistent(t *testing.T) {
 
 // TestAWSSecret_DiffNonExistent tests diff for non-existent secret.
 func TestAWSSecret_DiffNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-diff/non-existent"
 
@@ -645,7 +645,7 @@ func TestAWSSecret_DiffNonExistent(t *testing.T) {
 
 // TestAWSSecret_ShowRaw tests secret show with --raw flag.
 func TestAWSSecret_ShowRaw(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-show/raw-test"
 	secretValue := "raw-secret-value"
@@ -670,7 +670,7 @@ func TestAWSSecret_ShowRaw(t *testing.T) {
 
 // TestAWSSecret_ShowNonExistent tests show for non-existent secret.
 func TestAWSSecret_ShowNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-show/non-existent"
 
@@ -684,7 +684,7 @@ func TestAWSSecret_ShowNonExistent(t *testing.T) {
 
 // TestAWSSecret_CreateAndTag tests creating a secret and adding tags after.
 func TestAWSSecret_CreateAndTag(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-create/and-tag"
 
@@ -714,7 +714,7 @@ func TestAWSSecret_CreateAndTag(t *testing.T) {
 // description must surface it back through `show` (text and JSON). The adapter
 // already reads it via DescribeSecret; this proves the show presenter renders it.
 func TestAWSSecret_CreateWithDescription(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-create/with-description"
 
@@ -745,7 +745,7 @@ func TestAWSSecret_CreateWithDescription(t *testing.T) {
 
 // TestAWSSecret_CreateDuplicate tests creating a duplicate secret.
 func TestAWSSecret_CreateDuplicate(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-create/duplicate"
 
@@ -766,7 +766,7 @@ func TestAWSSecret_CreateDuplicate(t *testing.T) {
 
 // TestAWSSecret_CreateMissingArgs tests error handling for missing arguments.
 func TestAWSSecret_CreateMissingArgs(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	// No arguments at all
 	t.Run("no-args", func(t *testing.T) {
@@ -785,7 +785,7 @@ func TestAWSSecret_CreateMissingArgs(t *testing.T) {
 
 // TestAWSSecret_DeleteNonExistent tests deleting a non-existent secret.
 func TestAWSSecret_DeleteNonExistent(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	// Use a unique name that definitely doesn't exist
 	secretName := "suve-e2e-delete/definitely-non-existent-secret-xyz"
 
@@ -800,7 +800,7 @@ func TestAWSSecret_DeleteNonExistent(t *testing.T) {
 
 // TestAWSSecret_DeleteWithRecoveryWindow tests secret delete with recovery window.
 func TestAWSSecret_DeleteWithRecoveryWindow(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-delete/scheduled"
 
@@ -825,7 +825,7 @@ func TestAWSSecret_DeleteWithRecoveryWindow(t *testing.T) {
 
 // TestAWSSecret_ListJSON tests secret list with JSON output.
 func TestAWSSecret_ListJSON(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 
 	secretName := "suve-e2e-list/json-test"
 
@@ -853,7 +853,7 @@ func TestAWSSecret_ListJSON(t *testing.T) {
 // / `import <file>`. It runs against an isolated temp HOME so the working
 // staging area starts empty.
 func TestAWSSecret_ExportImport(t *testing.T) {
-	setupEnv(t)
+	setupAWSEnv(t)
 	setupTempHome(t)
 
 	secretName := "suve-e2e-secret-export-import/test"
