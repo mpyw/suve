@@ -126,7 +126,7 @@ func (r *applyRunner) runInteractive(ctx context.Context, opts applyOptions) err
 
 // run applies the staged changes via the usecase and reports the results.
 //
-//declscope:shared // command.go runs it
+//declscope:shared(test) // cli_internal_test.go runs it
 func (r *applyRunner) run(ctx context.Context, opts applyOptions) error {
 	result, err := r.useCase.Execute(ctx, stagingusecase.ApplyInput{
 		Name:            opts.name,

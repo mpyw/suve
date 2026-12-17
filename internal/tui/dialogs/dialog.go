@@ -17,6 +17,8 @@ import (
 // width−dialogChrome so a long name, error, or result line wraps inside the box
 // instead of clipping its border. It MUST track the Dialog style's horizontal
 // frame size — the shell un-offsets a modal click by that same frame.
+//
+//declscope:shared(test) // the dialog tests check line widths against it
 const dialogChrome = 6
 
 // dialogFrameHeight is the row overhead the shell's dialog frame adds above and
@@ -25,6 +27,8 @@ const dialogChrome = 6
 // tallest fixed dialog (delete confirm) still fits the 60×16 minimum. A dialog
 // caps a scrollable body at height−dialogFrameHeight (less its own pinned rows)
 // so the whole box stays on-screen at the minimum supported size.
+//
+//declscope:shared(test) // the dialog tests check heights against it
 const dialogFrameHeight = 2
 
 // minDialogContent floors the wrap width so a very narrow terminal still wraps
