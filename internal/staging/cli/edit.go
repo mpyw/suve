@@ -24,7 +24,8 @@ type editRunner struct {
 	stderr        io.Writer
 	// stdin is read for --value-stdin and decides whether the $EDITOR fallback
 	// may run (only on a terminal). Nil is treated as a non-interactive stdin.
-	stdin      io.Reader
+	stdin io.Reader
+	//declscope:shared(test) // add_internal_test.go injects a fake editor
 	openEditor editor.OpenFunc // Optional: defaults to editor.Open (TTY only) if nil
 }
 
