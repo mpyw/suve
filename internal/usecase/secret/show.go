@@ -48,7 +48,9 @@ type ShowOutput struct {
 	State       string
 	Description string
 	CreatedDate *time.Time
-	Tags        []ShowTag
+	// Modified is the secret's last modification time, the one staging compares.
+	Modified *time.Time
+	Tags     []ShowTag
 	// Extra is the provider's display-only metadata (e.g. the AWS Secrets Manager
 	// ARN), passed through verbatim from the entry.
 	Extra []domain.Field
@@ -80,6 +82,7 @@ func (u *ShowUseCase) Execute(ctx context.Context, input ShowInput) (*ShowOutput
 		State:       entry.Version.State,
 		Description: entry.Description,
 		CreatedDate: entry.Version.Created,
+		Modified:    entry.Modified,
 		Tags: lo.Map(entry.Tags, func(tag domain.Tag, _ int) ShowTag {
 			return ShowTag{Key: tag.Key, Value: tag.Value}
 		}),

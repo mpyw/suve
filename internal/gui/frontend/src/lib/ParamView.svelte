@@ -136,7 +136,7 @@
   // Parameter type options are provider-driven (fetched from the backend), so
   // the UI never hardcodes SSM type strings.
   let paramTypeOptions: string[] = $state([]);
-  let setForm = $state({ name: '', value: '', type: '', namespace: '', description: '' });
+  let setForm = $state({ name: '', value: '', type: '', namespace: '', description: '', baseModifiedAt: '' });
   let isEditMode = $state(false);
   let deleteTarget = $state('');
   let modalLoading = $state(false);
@@ -271,10 +271,10 @@
     if (name && paramDetail) {
       // Edit targets the selected entry's own namespace (read-only in the form).
       // Pre-fill the current description so an unchanged edit round-trips it.
-      setForm = { name, value: paramDetail.value, type: paramDetail.type, namespace: selectedEntryNamespace, description: paramDetail.description ?? '' };
+      setForm = { name, value: paramDetail.value, type: paramDetail.type, namespace: selectedEntryNamespace, description: paramDetail.description ?? '', baseModifiedAt: paramDetail.baseModifiedAt ?? '' };
       isEditMode = true;
     } else {
-      setForm = { name: prefix || '', value: '', type: paramTypeOptions[0] ?? '', namespace: defaultCreateNamespace(), description: '' };
+      setForm = { name: prefix || '', value: '', type: paramTypeOptions[0] ?? '', namespace: defaultCreateNamespace(), description: '', baseModifiedAt: '' };
       isEditMode = false;
     }
     modalError = '';
@@ -308,7 +308,7 @@
         }
       } else {
         if (isEdit) {
-          await StagingEdit('param', setForm.name, setForm.value, targetNamespace);
+          await StagingEdit('param', setForm.name, setForm.value, targetNamespace, setForm.baseModifiedAt);
         } else {
           await StagingAdd('param', setForm.name, setForm.value, targetNamespace);
         }

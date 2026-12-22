@@ -16,7 +16,7 @@ async function stageDevEditAndPrdTag(page: Page) {
   await waitForItemList(page);
   await page.evaluate(async () => {
     const app = (window as any).go.gui.App;
-    await app.StagingEdit('param', 'app/db', 'dev-db-2', 'dev');
+    await app.StagingEdit('param', 'app/db', 'dev-db-2', 'dev', '');
     await app.StagingAddTag('param', 'app/db', 'owner', 'prd-team', 'prd');
   });
   await navigateTo(page, 'Staging');

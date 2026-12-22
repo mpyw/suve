@@ -9,6 +9,7 @@ package data
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/mpyw/suve/internal/capability"
 	"github.com/mpyw/suve/internal/domain"
@@ -63,7 +64,7 @@ func (m *paramMutator) Create(
 
 	if staged {
 		return m.stageEntry(
-			ctx, StagedKey{Name: key.Name, Namespace: ns}, value, description, mutatorStagedValueType(typeLabel), mutatorStageOpCreate,
+			ctx, StagedKey{Name: key.Name, Namespace: ns}, value, description, mutatorStagedValueType(typeLabel), nil, mutatorStageOpCreate,
 		)
 	}
 
@@ -104,7 +105,7 @@ func (m *paramMutator) Create(
 }
 
 func (m *paramMutator) Update(
-	ctx context.Context, key StagedKey, value, typeLabel, description string, staged bool,
+	ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
 ) (WriteOutcome, error) {
 	ns, err := m.literalNamespace(key.Namespace)
 	if err != nil {
@@ -113,7 +114,7 @@ func (m *paramMutator) Update(
 
 	if staged {
 		return m.stageEntry(
-			ctx, StagedKey{Name: key.Name, Namespace: ns}, value, description, mutatorStagedValueType(typeLabel), mutatorStageOpEdit,
+			ctx, StagedKey{Name: key.Name, Namespace: ns}, value, description, mutatorStagedValueType(typeLabel), base, mutatorStageOpEdit,
 		)
 	}
 
@@ -236,14 +237,14 @@ func (m *paramMutator) stageStrategy(
 }
 
 func (m *paramMutator) stageEntry(
-	ctx context.Context, key StagedKey, value, description string, valueType domain.ValueType, op mutatorStageOp,
+	ctx context.Context, key StagedKey, value, description string, valueType domain.ValueType, base *time.Time, op mutatorStageOp,
 ) (WriteOutcome, error) {
 	strategy, st, err := m.stageStrategy(ctx, key.Namespace)
 	if err != nil {
 		return WriteOutcome{}, err
 	}
 
-	return mutatorStageEntry(ctx, strategy, st, key, value, description, valueType, op)
+	return mutatorStageEntry(ctx, strategy, st, key, value, description, valueType, base, op)
 }
 
 func (m *paramMutator) stageDelete(

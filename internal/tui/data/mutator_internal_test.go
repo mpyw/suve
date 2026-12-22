@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -197,7 +198,7 @@ func TestParamMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit", func(t *testing.T) {
 		mut, st := newParamMutator(t, mutatorExistingParamStore("old"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "new", "String", "", true)
+		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "new", "String", "", nil, true)
 		require.NoError(t, err)
 		assert.False(t, out.Skipped)
 
@@ -209,7 +210,7 @@ func TestParamMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit matching current value is skipped", func(t *testing.T) {
 		mut, _ := newParamMutator(t, mutatorExistingParamStore("same"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "same", "String", "", true)
+		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "same", "String", "", nil, true)
 		require.NoError(t, err)
 		assert.True(t, out.Skipped, "editing to the live value stages nothing")
 	})
@@ -297,7 +298,7 @@ func TestParamMutator_StagedEditValueType(t *testing.T) {
 	t.Run("explicit type is stored", func(t *testing.T) {
 		mut, st := newParamMutator(t, mutatorExistingParamStore("old"))
 
-		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingParamName}, "new", "SecureString", "", true)
+		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingParamName}, "new", "SecureString", "", nil, true)
 		require.NoError(t, err)
 
 		entry, err := st.GetEntry(ctx, staging.ServiceParam, staging.EntryKey{Name: mutatorExistingParamName})
@@ -319,7 +320,7 @@ func TestParamMutator_StagedEditValueType(t *testing.T) {
 		_, err := mut.Create(ctx, StagedKey{Name: "/app/NEW"}, "v1", "SecureString", "", true)
 		require.NoError(t, err)
 
-		_, err = mut.Update(ctx, StagedKey{Name: "/app/NEW"}, "v2", "", "", true)
+		_, err = mut.Update(ctx, StagedKey{Name: "/app/NEW"}, "v2", "", "", nil, true)
 		require.NoError(t, err)
 
 		entry, err := st.GetEntry(ctx, staging.ServiceParam, staging.EntryKey{Name: "/app/NEW"})
@@ -517,4 +518,65 @@ func TestMutators_StrategyBuildErrorPropagates(t *testing.T) {
 		_, err := mut.Create(ctx, StagedKey{Name: "app/NEW"}, "v1", "", "", true)
 		require.ErrorIs(t, err, errBuild)
 	})
+}
+
+// TestMutator_UpdateTakesShownBase covers #1133: a staged update keeps the
+// modified time of the detail the user edited, not the one at the time it is staged.
+//
+//nolint:paralleltest // mutatorTempStagingStore sets environment variables.
+func TestMutator_UpdateTakesShownBase(t *testing.T) {
+	shownAt := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+
+	tests := map[string]struct {
+		service staging.Service
+		source  func(*testing.T, provider.Store) Source
+		mutator func(*testing.T, provider.Store) (Mutator, store.ReadWriteOperator)
+	}{
+		"param": {
+			service: staging.ServiceParam,
+			source: func(t *testing.T, s provider.Store) Source {
+				t.Helper()
+
+				return NewParamSource(mutatorAwsParamCap(t), func(context.Context, string) (provider.Store, error) { return s, nil })
+			},
+			mutator: newParamMutator,
+		},
+		"secret": {
+			service: staging.ServiceSecret,
+			source: func(t *testing.T, s provider.Store) Source {
+				t.Helper()
+
+				return NewSecretSource(mutatorAwsSecretCap(t), s)
+			},
+			mutator: newSecretMutator,
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			modified := shownAt
+			remote := &providermock.Store{
+				ResolveFunc: func(context.Context, string, string) (provider.VersionRef, error) { return provider.VersionRef{}, nil },
+				GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
+					at := modified
+
+					return &domain.Entry{Name: name, Value: "A", Modified: &at}, nil
+				},
+			}
+
+			detail, err := tt.source(t, remote).Show(t.Context(), "item", "")
+			require.NoError(t, err)
+
+			modified = modified.Add(time.Nanosecond)
+
+			mut, st := tt.mutator(t, remote)
+			_, err = mut.Update(t.Context(), StagedKey{Name: "item"}, "mine", "", "", detail.Modified, true)
+			require.NoError(t, err)
+
+			entry, err := st.GetEntry(t.Context(), tt.service, staging.EntryKey{Name: "item"})
+			require.NoError(t, err)
+			require.NotNil(t, entry.BaseModifiedAt)
+			assert.True(t, shownAt.Equal(*entry.BaseModifiedAt), entry.BaseModifiedAt)
+		})
+	}
 }

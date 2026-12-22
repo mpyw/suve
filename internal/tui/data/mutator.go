@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/mpyw/suve/internal/capability"
 	"github.com/mpyw/suve/internal/domain"
@@ -28,7 +29,12 @@ type Mutator interface {
 	// display name for a typed param service (ignored elsewhere).
 	Create(ctx context.Context, key StagedKey, value, typeLabel, description string, staged bool) (WriteOutcome, error)
 	// Update stages or applies an update to an existing entry.
-	Update(ctx context.Context, key StagedKey, value, typeLabel, description string, staged bool) (WriteOutcome, error)
+	//
+	// base is the modified time of the remote value the user was shown, nil when
+	// none was; a staged update takes it as its conflict base.
+	Update(
+		ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
+	) (WriteOutcome, error)
 	// Delete stages or applies a delete. force/recoveryWindow apply only to a
 	// service with HasForceDelete/HasRecoveryWindow (AWS secret).
 	Delete(ctx context.Context, key StagedKey, force bool, recoveryWindow int, staged bool) (WriteOutcome, error)
@@ -73,7 +79,7 @@ func mutatorStagedValueType(typeLabel string) domain.ValueType {
 // empty for providers with no value-type axis (secret, App Configuration).
 func mutatorStageEntry(
 	ctx context.Context, strategy staging.FullStrategy, st store.ReadWriteOperator,
-	key StagedKey, value, description string, valueType domain.ValueType, op mutatorStageOp,
+	key StagedKey, value, description string, valueType domain.ValueType, base *time.Time, op mutatorStageOp,
 ) (WriteOutcome, error) {
 	entryKey := staging.EntryKey{Name: key.Name, Namespace: key.Namespace}
 
@@ -89,7 +95,7 @@ func mutatorStageEntry(
 	uc := &stagingusecase.EditUseCase{Strategy: strategy, Store: st}
 
 	out, err := uc.Execute(ctx, stagingusecase.EditInput{
-		Key: entryKey, Value: value, Description: description, ValueType: valueType,
+		Key: entryKey, Value: value, Description: description, ValueType: valueType, BaseModifiedAt: base,
 	})
 	if err != nil {
 		return WriteOutcome{}, err

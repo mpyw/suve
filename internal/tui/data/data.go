@@ -107,6 +107,9 @@ type Detail struct {
 	// edit dialog can preserve the type on an update. Empty for services with no
 	// value type (secret, App Configuration).
 	TypeLabel string
+	// Modified is the entry's last modification time, nil when unknown. A staged
+	// edit of this detail takes it as its conflict base.
+	Modified *time.Time
 }
 
 // HistoryRow is one version row in the detail history.

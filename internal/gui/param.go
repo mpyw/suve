@@ -7,6 +7,7 @@ import (
 	"errors"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/samber/lo"
 
@@ -70,6 +71,8 @@ type ParamShowResult struct {
 	Description  string         `json:"description,omitempty"`
 	LastModified string         `json:"lastModified,omitempty"`
 	Tags         []ParamShowTag `json:"tags"`
+	// BaseModifiedAt is the modified time in full precision, for StagingEdit.
+	BaseModifiedAt string `json:"baseModifiedAt,omitempty"`
 }
 
 // ParamLogResult represents the result of showing parameter history.
@@ -244,6 +247,7 @@ func (a *App) ParamShow(specStr, namespace string) (*ParamShowResult, error) {
 	}
 	if result.LastModified != nil {
 		r.LastModified = timeutil.FormatRFC3339(*result.LastModified)
+		r.BaseModifiedAt = result.LastModified.Format(time.RFC3339Nano)
 	}
 
 	return r, nil

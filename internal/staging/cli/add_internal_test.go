@@ -8,12 +8,16 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mpyw/suve/internal/cli/valueinput"
+	"github.com/mpyw/suve/internal/domain"
+	"github.com/mpyw/suve/internal/provider"
+	"github.com/mpyw/suve/internal/provider/providermock"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store/testutil"
 	stagingusecase "github.com/mpyw/suve/internal/usecase/staging"
@@ -453,4 +457,49 @@ func TestAddEditCommand_ExplicitEmptyValue(t *testing.T) {
 
 	_, _, err = exportRunLeafCmd(t, NewEditCommand(cfg), &bytes.Buffer{}, "/app/other")
 	require.ErrorIs(t, err, valueinput.ErrValueRequired)
+}
+
+// TestEditRunner_Base covers #1133: only the editor shows the remote value, so
+// only an edit made there takes that value's modified time as its base.
+func TestEditRunner_Base(t *testing.T) {
+	t.Parallel()
+
+	shownAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+
+	for name, tt := range map[string]struct {
+		opts editOptions
+		want time.Time
+	}{
+		"editor":   {opts: editOptions{name: "/app/config"}, want: shownAt},
+		"argument": {opts: editOptions{name: "/app/config", hasValue: true, value: "mine"}, want: shownAt.Add(time.Second)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			reads := 0
+			store := testutil.NewMockStore()
+			r := &editRunner{
+				useCase: &stagingusecase.EditUseCase{
+					Strategy: staging.NewAWSParamStrategy(&providermock.Store{
+						GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
+							at := shownAt.Add(time.Duration(reads) * time.Second)
+							reads++
+
+							return &domain.Entry{Name: name, Value: "A", Modified: &at}, nil
+						},
+					}),
+					Store: store,
+				},
+				stdout:     &bytes.Buffer{},
+				stderr:     &bytes.Buffer{},
+				openEditor: func(context.Context, string) (string, error) { return "mine", nil },
+			}
+
+			require.NoError(t, r.run(t.Context(), tt.opts))
+
+			entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"})
+			require.NoError(t, err)
+			assert.Equal(t, &tt.want, entry.BaseModifiedAt)
+		})
+	}
 }

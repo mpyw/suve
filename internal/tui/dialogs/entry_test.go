@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -835,4 +836,26 @@ func TestEntryForm_TitleUsesItemNoun(t *testing.T) {
 		d, _ := newEntry(t, tt.svcCap, false)
 		assert.Equal(t, tt.want, d.confirmTitle())
 	}
+}
+
+// TestEntryForm_EditPassesBase covers #1133: the modified time of the value that
+// seeded the form reaches the staged edit.
+func TestEntryForm_EditPassesBase(t *testing.T) {
+	t.Parallel()
+
+	base := time.Unix(1, 0)
+	mut := &fakeMutator{svcCap: awsParamCap()}
+
+	m, _ := NewEntryForm(EntryFormInput{
+		Ctx: t.Context(), Mutator: mut, Service: "param", Styles: styles.New(),
+		Edit: true, Name: "/app/X", Value: "old", BaseModifiedAt: &base,
+	})
+
+	d, ok := m.(*entryForm)
+	require.True(t, ok)
+
+	execCmd(t, d.submit())
+
+	assert.True(t, mut.updateCalled)
+	assert.Equal(t, &base, mut.base)
 }

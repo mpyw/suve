@@ -117,7 +117,7 @@
   let showDiffModal = $state(false);
   let showRestoreModal = $state(false);
   let createForm = $state({ name: '', value: '', description: '' });
-  let editForm = $state({ name: '', value: '', description: '' });
+  let editForm = $state({ name: '', value: '', description: '', baseModifiedAt: '' });
   let deleteTarget = $state('');
   let forceDelete = $state(false);
   let modalLoading = $state(false);
@@ -254,7 +254,7 @@
     // until it has loaded.
     if (!selectedSecret || !secretDetail) return;
     // Pre-fill the current description so an unchanged edit round-trips it.
-    editForm = { name: selectedSecret, value: secretDetail.value, description: secretDetail.description ?? '' };
+    editForm = { name: selectedSecret, value: secretDetail.value, description: secretDetail.description ?? '', baseModifiedAt: secretDetail.baseModifiedAt ?? '' };
     modalError = '';
     showEditModal = true;
   }
@@ -278,7 +278,7 @@
           selectSecret(editForm.name)
         ]);
       } else {
-        await StagingEdit('secret', editForm.name, editForm.value, '');
+        await StagingEdit('secret', editForm.name, editForm.value, '', editForm.baseModifiedAt);
         onstagingchange?.();
         // Refresh staging status to update the indicator
         await selectSecret(editForm.name);

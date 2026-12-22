@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/coverage';
 import {
+  MOCK_BASE_MODIFIED_AT,
   setupWailsMocks,
   waitForItemList,
   clickItemByName,
@@ -51,7 +52,7 @@ test.describe('Detail pane stale-response guard (#981)', () => {
     await page.locator('#edit-secret-value').fill('NEW');
     await page.getByRole('button', { name: 'Stage' }).click();
 
-    await expect.poll(() => getBindingArgs(page, 'StagingEdit')).toEqual([['secret', 'api-credentials', 'NEW', '']]);
+    await expect.poll(() => getBindingArgs(page, 'StagingEdit')).toEqual([['secret', 'api-credentials', 'NEW', '', MOCK_BASE_MODIFIED_AT]]);
   });
 
   test('a failed Show clears the previous param detail and disables Edit', async ({ page }) => {

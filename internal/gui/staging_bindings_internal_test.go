@@ -142,7 +142,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("param update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		res, err := app.StagingEdit("param", "/app/config", "changed", "")
+		res, err := app.StagingEdit("param", "/app/config", "changed", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "/app/config", res.Name)
 
@@ -157,7 +157,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("secret update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingSecretStore())
 
-		res, err := app.StagingEdit("secret", "my-secret", "rotated", "")
+		res, err := app.StagingEdit("secret", "my-secret", "rotated", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "my-secret", res.Name)
 
@@ -170,7 +170,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("invalid service", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("bogus", "/x", "v", "")
+		_, err := app.StagingEdit("bogus", "/x", "v", "", "")
 		assert.ErrorIs(t, err, errInvalidService)
 	})
 }
@@ -272,7 +272,7 @@ func TestApp_StagingDiff(t *testing.T) {
 	t.Run("param diff of a staged update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("param", "/app/config", "changed", "")
+		_, err := app.StagingEdit("param", "/app/config", "changed", "", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("param", "/app/config")
@@ -287,7 +287,7 @@ func TestApp_StagingDiff(t *testing.T) {
 	t.Run("secret diff of a staged update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingSecretStore())
 
-		_, err := app.StagingEdit("secret", "my-secret", "rotated", "")
+		_, err := app.StagingEdit("secret", "my-secret", "rotated", "", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("secret", "my-secret")
@@ -371,7 +371,7 @@ func TestApp_StagingWriteBindings_AzureAppConfig(t *testing.T) {
 	t.Run("diff resolves the App Config param strategy", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, azureScope, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("param", "app/existing", "changed", "dev")
+		_, err := app.StagingEdit("param", "app/existing", "changed", "dev", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("param", "app/existing")
@@ -580,4 +580,54 @@ func (f stagingKindOnlyFactory) Store(_ context.Context, _ provider.Scope, kind 
 	}
 
 	return f.store, nil
+}
+
+// TestApp_StagingEdit_ShownBase covers #1133: a write made while the edit form is
+// open is a conflict, and the time survives the trip through the frontend.
+//
+//nolint:paralleltest // overrides the package-global registry.
+func TestApp_StagingEdit_ShownBase(t *testing.T) {
+	shownAt := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+
+	for _, service := range []string{"param", "secret"} {
+		t.Run(service, func(t *testing.T) {
+			modified := shownAt
+			app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, &providermock.Store{
+				ResolveFunc: func(context.Context, string, string) (provider.VersionRef, error) { return provider.VersionRef{}, nil },
+				GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
+					return &domain.Entry{Name: name, Value: "A", Modified: lo.ToPtr(modified)}, nil
+				},
+			})
+
+			var base string
+
+			if service == "param" {
+				shown, err := app.ParamShow("item", "")
+				require.NoError(t, err)
+
+				base = shown.BaseModifiedAt
+			} else {
+				shown, err := app.SecretShow("item")
+				require.NoError(t, err)
+
+				base = shown.BaseModifiedAt
+			}
+
+			modified = modified.Add(time.Nanosecond)
+
+			_, err := app.StagingEdit(service, "item", "mine", "", base)
+			require.NoError(t, err)
+
+			result, err := app.StagingApply(service, false)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"item"}, result.Conflicts)
+		})
+	}
+
+	t.Run("invalid time", func(t *testing.T) {
+		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
+
+		_, err := app.StagingEdit("param", "item", "mine", "", "yesterday")
+		require.ErrorContains(t, err, "invalid base modified time")
+	})
 }

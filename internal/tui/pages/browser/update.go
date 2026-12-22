@@ -517,13 +517,14 @@ func (m *Model) openEdit() tea.Cmd {
 	}
 
 	req := nav.OpenEntryForm{
-		Service:     m.svcCap.Service,
-		Edit:        true,
-		Name:        m.detail.Name,
-		Namespace:   m.detail.Namespace,
-		Value:       m.detail.Value,
-		TypeLabel:   m.detail.TypeLabel,
-		Description: m.detail.Description,
+		Service:        m.svcCap.Service,
+		Edit:           true,
+		Name:           m.detail.Name,
+		Namespace:      m.detail.Namespace,
+		Value:          m.detail.Value,
+		TypeLabel:      m.detail.TypeLabel,
+		Description:    m.detail.Description,
+		BaseModifiedAt: m.detail.Modified,
 	}
 
 	return func() tea.Msg { return req }

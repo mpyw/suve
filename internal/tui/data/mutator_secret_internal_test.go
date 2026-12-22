@@ -132,7 +132,7 @@ func TestSecretMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit", func(t *testing.T) {
 		mut, st := newSecretMutator(t, mutatorExistingSecretStore("old"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "new", "", "", true)
+		out, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "new", "", "", nil, true)
 		require.NoError(t, err)
 		assert.False(t, out.Skipped)
 
@@ -144,7 +144,7 @@ func TestSecretMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit matching current value is skipped", func(t *testing.T) {
 		mut, _ := newSecretMutator(t, mutatorExistingSecretStore("same"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "same", "", "", true)
+		out, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "same", "", "", nil, true)
 		require.NoError(t, err)
 		assert.True(t, out.Skipped, "editing to the live value stages nothing")
 	})
@@ -224,7 +224,7 @@ func TestSecretMutator_ImmediateRouting(t *testing.T) {
 
 		mut, _ := newSecretMutator(t, provStore)
 
-		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "new", "", "", false)
+		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingSecretName}, "new", "", "", nil, false)
 		require.NoError(t, err)
 		assert.True(t, put, "immediate secret update calls Put on the provider")
 	})

@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures/coverage';
 import {
+  MOCK_BASE_MODIFIED_AT,
   setupWailsMocks,
   createAzureNamespaceState,
   waitForItemList,
@@ -72,7 +73,7 @@ test.describe('New while a row is selected (#980)', () => {
     await page.getByRole('button', { name: 'Stage' }).click();
     await expect(page.locator('#param-name')).toHaveCount(0);
 
-    expect(await getBindingArgs(page, 'StagingEdit')).toEqual([['param', 'app/db', 'edited', 'dev']]);
+    expect(await getBindingArgs(page, 'StagingEdit')).toEqual([['param', 'app/db', 'edited', 'dev', MOCK_BASE_MODIFIED_AT]]);
     expect(await getBindingArgs(page, 'StagingAdd')).toEqual([]);
   });
 });

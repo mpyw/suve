@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -42,6 +43,7 @@ type fakeMutator struct {
 	staged         bool
 	recoveryWindow int
 	tagKey         string
+	base           *time.Time
 
 	outcome data.WriteOutcome
 
@@ -62,8 +64,10 @@ func (m *fakeMutator) Create(_ context.Context, key data.StagedKey, value, typeL
 	return m.outcome, m.err
 }
 
-func (m *fakeMutator) Update(_ context.Context, key data.StagedKey, value, typeLabel, description string, staged bool) (data.WriteOutcome, error) {
-	m.updateCalled = true
+func (m *fakeMutator) Update(
+	_ context.Context, key data.StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
+) (data.WriteOutcome, error) {
+	m.updateCalled, m.base = true, base
 	m.key, m.value, m.typeLabel, m.description, m.staged = key, value, typeLabel, description, staged
 
 	return m.outcome, m.err
