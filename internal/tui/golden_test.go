@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -51,7 +51,7 @@ func renderVisibleScreen(tb testing.TB, raw []byte) string {
 func renderVisibleScreenSize(tb testing.TB, raw []byte, width, height int) string {
 	tb.Helper()
 
-	e := vt.NewEmulator(width, height)
+	e := cvt.NewEmulator(width, height)
 
 	// Drain the emulator's reply pipe. Capability queries make the emulator write
 	// a response; with no reader that write blocks the emulator forever. Draining
