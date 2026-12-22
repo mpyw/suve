@@ -286,7 +286,7 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 }
 
 // setTagBase gives the tags that were staged with a Create the remote this diff
-// compared with as their conflict base. They had none, as the resource did not
+// compared with as their conflict base. Most have none, as the resource did not
 // exist, and without one no later write would be detected.
 func (u *DiffUseCase) setTagBase(ctx context.Context, key staging.EntryKey, modified time.Time) error {
 	if modified.IsZero() {
@@ -296,7 +296,7 @@ func (u *DiffUseCase) setTagBase(ctx context.Context, key staging.EntryKey, modi
 	service := u.Strategy.Service()
 
 	tag, err := u.Store.GetTag(ctx, service, key)
-	if errors.Is(err, staging.ErrNotStaged) || (err == nil && tag.BaseModifiedAt != nil) {
+	if errors.Is(err, staging.ErrNotStaged) {
 		return nil
 	}
 
