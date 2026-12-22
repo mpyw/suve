@@ -232,11 +232,21 @@ func (s *versionedStrategy[H]) FetchVersion(ctx context.Context, input string) (
 type versionedSecretHooks struct{}
 
 // update writes the value as a new secret version.
-//
-//declscope:shared // AWS Secrets Manager's hooks wrap it with a binary-overwrite guard
 func (versionedSecretHooks) update(ctx context.Context, store provider.Store, name string, entry Entry) error {
 	if entry.Value == nil {
 		return nil
+	}
+
+	// Put would create a secret that was deleted since, and would silently drop a
+	// current binary value (#469). Any other probe failure is left for Put to
+	// surface, so a transient read error does not fail the apply.
+	_, err := store.Get(ctx, name, provider.VersionRef{})
+
+	switch {
+	case errors.Is(err, provider.ErrNotFound):
+		return fmt.Errorf("secret not found: %s", name)
+	case errors.Is(err, provider.ErrBinaryValue):
+		return fmt.Errorf("refusing to overwrite binary secret %q with a string value: %w", name, err)
 	}
 
 	// Secret versions are immutable: Put adds a new version and, when provided,
