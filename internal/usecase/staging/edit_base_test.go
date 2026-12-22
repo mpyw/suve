@@ -25,12 +25,21 @@ func TestEditBase(t *testing.T) {
 	tests := map[string]struct {
 		strategy func(provider.Store) staging.FullStrategy
 		// shown passes the baseline's time on, as an editor or a form does.
-		shown        bool
+		shown bool
+		// untimed drops the time from the read at staging, as Secret Manager does
+		// when it cannot read the version's metadata.
+		untimed      bool
 		wantConflict bool
 	}{
 		"shown to the user": {
 			strategy:     func(s provider.Store) staging.FullStrategy { return staging.NewAWSParamStrategy(s) },
 			shown:        true,
+			wantConflict: true,
+		},
+		"shown to the user, no time when staged": {
+			strategy:     func(s provider.Store) staging.FullStrategy { return staging.NewAWSParamStrategy(s) },
+			shown:        true,
+			untimed:      true,
 			wantConflict: true,
 		},
 		"nothing shown": {
@@ -68,7 +77,8 @@ func TestEditBase(t *testing.T) {
 			baseline, err := edit.Baseline(t.Context(), usecase.BaselineInput{Key: key})
 			require.NoError(t, err)
 
-			remote.Value, remote.Modified = "B", lo.ToPtr(shownAt.Add(time.Nanosecond))
+			written := lo.ToPtr(shownAt.Add(time.Nanosecond))
+			remote.Value, remote.Modified = "B", lo.Ternary(tt.untimed, nil, written)
 
 			input := usecase.EditInput{Key: key, Value: "A-mine"}
 			if tt.shown {
@@ -78,6 +88,8 @@ func TestEditBase(t *testing.T) {
 
 			_, err = edit.Execute(t.Context(), input)
 			require.NoError(t, err)
+
+			remote.Modified = written
 
 			_, err = (&usecase.ApplyUseCase{Strategy: strategy, Store: store}).Execute(t.Context(), usecase.ApplyInput{})
 			if tt.wantConflict {

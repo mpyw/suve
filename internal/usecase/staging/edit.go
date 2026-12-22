@@ -97,8 +97,8 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 	// Build entry state from already-fetched data (avoid redundant GetEntry call)
 	entryState, existingBaseModifiedAt := u.buildEntryState(stagedEntry, currentValue)
 
-	// A strategy that reports no time has no conflict check, whatever was shown.
-	if remoteBaseModifiedAt != nil && input.BaseModifiedAt != nil {
+	// What the user was shown counts, also when this second read reports no time.
+	if input.BaseModifiedAt != nil {
 		remoteBaseModifiedAt = input.BaseModifiedAt
 	}
 
