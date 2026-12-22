@@ -59,6 +59,9 @@ func TestAzureParamStrategy_Apply(t *testing.T) {
 		var putCalled bool
 
 		store := &providermock.Store{
+			GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) {
+				return &domain.Entry{Value: "v1"}, nil
+			},
 			PutFunc: func(_ context.Context, _, value string, vt domain.ValueType, _ string, _ ...provider.WriteOption) (domain.Version, error) {
 				putCalled = true
 
@@ -145,6 +148,9 @@ func TestAzureParamStrategy_ErrorWrapping(t *testing.T) {
 		t.Parallel()
 
 		store := &providermock.Store{
+			GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) {
+				return &domain.Entry{Value: "v1"}, nil
+			},
 			PutFunc: func(_ context.Context, _, _ string, _ domain.ValueType, _ string, _ ...provider.WriteOption) (domain.Version, error) {
 				return domain.Version{}, boom
 			},
