@@ -50,6 +50,11 @@ func (m *globalApplyStrategy) Apply(ctx context.Context, name string, entry stag
 }
 
 func (m *globalApplyStrategy) FetchLastModified(_ context.Context, _ string) (time.Time, error) {
+	// A zero value stands for a resource that does not exist.
+	if m.fetchLastModifiedErr == nil && m.fetchLastModifiedVal.IsZero() {
+		return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("not found")}
+	}
+
 	return m.fetchLastModifiedVal, m.fetchLastModifiedErr
 }
 
@@ -733,8 +738,8 @@ func TestGlobalApply_ConflictDetection_NoConflict(t *testing.T) {
 
 	applyCalled := false
 	paramMock := newGlobalApplyParamStrategy()
-	// AWS was modified BEFORE BaseModifiedAt (no conflict)
-	paramMock.fetchLastModifiedVal = baseTime.Add(-1 * time.Hour)
+	// AWS was not modified since (no conflict)
+	paramMock.fetchLastModifiedVal = baseTime
 	paramMock.applyFunc = func(_ context.Context, _ string, _ staging.Entry) error {
 		applyCalled = true
 

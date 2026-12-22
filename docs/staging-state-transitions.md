@@ -206,7 +206,7 @@ Tag operations (`tag`/`untag`) are blocked when the entry is staged for deletion
 
 ## Conflict Detection
 
-When applying changes, suve checks for conflicts by comparing the `BaseModifiedAt` timestamp (recorded at staging time) with the current remote `LastModified` time.
+When applying changes, suve checks for conflicts by comparing the `BaseModifiedAt` timestamp (recorded at staging time) with the current remote `LastModified` time. Any difference is a conflict, also an earlier time: Secrets Manager reports when the current version was created, so rolling a secret back to an older version moves the time back.
 
 | Operation | Conflict Condition |
 |-----------|-------------------|
@@ -220,7 +220,7 @@ The check fails closed. If suve cannot read a staged resource's current state fo
 
 Use `--ignore-conflicts` to force apply despite conflicts. It also skips the check, so it applies even when the check cannot run.
 
-> **Timestamp precision.** Update/Delete conflicts are detected only when the remote `LastModified` is *strictly after* the recorded `BaseModifiedAt`. On providers whose modified time is second-granular (notably Azure Key Vault), an out-of-band write that lands in the same wall-clock second as the recorded base compares as equal, so it is not flagged as a conflict and can be overwritten on apply. The window is narrow and inherent to the provider's timestamp precision.
+> **Timestamp precision.** Update/Delete conflicts are detected only when the remote `LastModified` *differs* from the recorded `BaseModifiedAt`. On providers whose modified time is second-granular (notably Azure Key Vault), an out-of-band write that lands in the same wall-clock second as the recorded base compares as equal, so it is not flagged as a conflict and can be overwritten on apply. The window is narrow and inherent to the provider's timestamp precision.
 
 ## Implementation
 

@@ -107,7 +107,7 @@ func TestCheckEntryAndTagConflicts_Entries(t *testing.T) {
 
 		strategy := &mockConflictStrategy{
 			fetchLastModifiedFunc: func(_ context.Context, _ string) (time.Time, error) {
-				return time.Time{}, nil // Resource doesn't exist (zero time)
+				return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("gone")}
 			},
 		}
 
@@ -117,6 +117,38 @@ func TestCheckEntryAndTagConflicts_Entries(t *testing.T) {
 		conflicts, err := staging.CheckEntryAndTagConflicts(t.Context(), resolverForConflictCheck(strategy), entries, nil)
 		require.NoError(t, err)
 		assert.Empty(t, conflicts)
+	})
+
+	t.Run("create conflict - resource now exists without a modified time (App Configuration)", func(t *testing.T) {
+		t.Parallel()
+
+		strategy := &mockConflictStrategy{
+			fetchLastModifiedFunc: func(context.Context, string) (time.Time, error) { return time.Time{}, nil },
+		}
+		entries := map[staging.EntryKey]staging.Entry{
+			{Name: "new-item"}: {Operation: staging.OperationCreate, Value: new("value")},
+		}
+		conflicts, err := staging.CheckEntryAndTagConflicts(t.Context(), resolverForConflictCheck(strategy), entries, nil)
+		require.NoError(t, err)
+		assert.Contains(t, conflicts, staging.EntryKey{Name: "new-item"})
+	})
+
+	t.Run("update, delete and tag conflict - remote went back to an older version", func(t *testing.T) {
+		t.Parallel()
+
+		strategy := &mockConflictStrategy{
+			fetchLastModifiedFunc: func(context.Context, string) (time.Time, error) { return baseTime, nil },
+		}
+		conflicts, err := staging.CheckEntryAndTagConflicts(t.Context(), resolverForConflictCheck(strategy),
+			map[staging.EntryKey]staging.Entry{
+				{Name: "update"}: {Operation: staging.OperationUpdate, Value: new("value"), BaseModifiedAt: &laterTime},
+				{Name: "delete"}: {Operation: staging.OperationDelete, BaseModifiedAt: &laterTime},
+			},
+			map[staging.EntryKey]staging.TagEntry{
+				{Name: "tag"}: {Add: map[string]string{"env": "prod"}, BaseModifiedAt: &laterTime},
+			})
+		require.NoError(t, err)
+		assert.Len(t, conflicts, 3)
 	})
 
 	t.Run("update conflict - AWS modified after base", func(t *testing.T) {
@@ -401,7 +433,7 @@ func TestCheckEntryAndTagConflicts_Tags(t *testing.T) {
 
 		strategy := &mockConflictStrategy{
 			fetchLastModifiedFunc: func(_ context.Context, _ string) (time.Time, error) {
-				return time.Time{}, nil // zero time: resource gone
+				return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("gone")}
 			},
 		}
 		tags := map[staging.EntryKey]staging.TagEntry{

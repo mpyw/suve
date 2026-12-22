@@ -108,7 +108,12 @@ func (m *doublesMockApplyStrategy) FetchLastModified(_ context.Context, name str
 		return time.Time{}, m.fetchModifiedErr
 	}
 
+	// A zero time stands for a resource that does not exist.
 	if t, ok := m.lastModified[name]; ok {
+		if t.IsZero() {
+			return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("not found")}
+		}
+
 		return t, nil
 	}
 

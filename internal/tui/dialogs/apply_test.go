@@ -24,15 +24,15 @@ import (
 
 // applyAllStub builds one target of a multi-target apply: a stub whose use case
 // applies an update of name over a real strategy and the shared staging store.
-// The remote was last modified at modified, so a modification after the staged
-// base time is a conflict. puts records the names written to the remote.
+// The remote was last modified at modified, so any other time than the staged base
+// is a conflict. puts records the names written to the remote.
 func applyAllStub(
 	t *testing.T, mem *testutil.MockStore, svc staging.Service, label, name string, conflict bool, puts *[]string,
 ) *stubStaging {
 	t.Helper()
 
 	base := time.Now().Add(-time.Hour)
-	modified := base.Add(-time.Hour)
+	modified := base
 
 	if conflict {
 		modified = time.Now()

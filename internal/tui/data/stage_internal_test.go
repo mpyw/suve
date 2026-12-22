@@ -413,7 +413,7 @@ func stageApplyAllServices(
 			return time.Now()
 		}
 
-		return base.Add(-time.Hour)
+		return base
 	}
 
 	param = stageNewApplyAllRemote(remoteTime(paramConflicts))
