@@ -211,8 +211,8 @@ When applying changes, suve checks for conflicts by comparing the `BaseModifiedA
 | Operation | Conflict Condition |
 |-----------|-------------------|
 | Create | Resource now exists on the remote |
-| Update | Remote modified after staging |
-| Delete | Remote modified after staging |
+| Update | Remote modified time differs from the base |
+| Delete | Remote modified time differs from the base |
 
 The base is recorded when an Update or Delete is first staged and kept while the entry stays staged: a later `edit`, a `delete` that turns an Update into a Delete, a repeated `delete`, and a `reset` restore (`reset NAME#VERSION`) all reuse the existing base. An out-of-band write made after the first staging is therefore still detected. Once the entry is unstaged (plain `reset`, or an `edit` back to the remote value), the next staging records a fresh base.
 
