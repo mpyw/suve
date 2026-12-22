@@ -115,6 +115,15 @@ func (m *doublesMockApplyStrategy) FetchLastModified(_ context.Context, name str
 	return time.Now(), nil
 }
 
+func (m *doublesMockApplyStrategy) FetchCurrentValue(ctx context.Context, name string) (*staging.EditFetchResult, error) {
+	modified, err := m.FetchLastModified(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return &staging.EditFetchResult{LastModified: modified}, nil
+}
+
 func doublesNewMockApplyStrategy() *doublesMockApplyStrategy {
 	return &doublesMockApplyStrategy{
 		doublesMockServiceStrategy: doublesNewParamStrategy(),

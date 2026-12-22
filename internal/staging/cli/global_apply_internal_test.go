@@ -53,6 +53,10 @@ func (m *globalApplyStrategy) FetchLastModified(_ context.Context, _ string) (ti
 	return m.fetchLastModifiedVal, m.fetchLastModifiedErr
 }
 
+func (m *globalApplyStrategy) FetchCurrentValue(context.Context, string) (*staging.EditFetchResult, error) {
+	return &staging.EditFetchResult{LastModified: m.fetchLastModifiedVal}, m.fetchLastModifiedErr
+}
+
 func (m *globalApplyStrategy) ApplyTags(ctx context.Context, name string, tagEntry staging.TagEntry) error {
 	if m.applyTagsFunc != nil {
 		return m.applyTagsFunc(ctx, name, tagEntry)

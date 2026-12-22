@@ -570,6 +570,9 @@ func (s *resetStubApplyStrategy) ApplyTags(context.Context, string, staging.TagE
 func (s *resetStubApplyStrategy) FetchLastModified(context.Context, string) (time.Time, error) {
 	return s.lastModified, nil
 }
+func (s *resetStubApplyStrategy) FetchCurrentValue(context.Context, string) (*staging.EditFetchResult, error) {
+	return &staging.EditFetchResult{LastModified: s.lastModified}, nil
+}
 
 // TestResetUseCase_Execute_Restore_AnchorsConflictBase guards against the
 // silent lost-update regression (#546): restore must stage the Update with a

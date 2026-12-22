@@ -22,6 +22,10 @@ type ApplyStrategy interface {
 	// time" (the latter returns a zero time with a nil error). Providers that
 	// disable conflict detection may always return a zero time with a nil error.
 	FetchLastModified(ctx context.Context, name string) (time.Time, error)
+
+	// FetchCurrentValue returns the current value and its last modified time in one
+	// read. Apply uses it to tell its own write from one by somebody else.
+	FetchCurrentValue(ctx context.Context, name string) (*EditFetchResult, error)
 }
 
 // DiffStrategy defines service-specific diff/fetch operations.

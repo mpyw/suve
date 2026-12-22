@@ -133,9 +133,7 @@ func (u *ApplyUseCase) Execute(ctx context.Context, input ApplyInput) (*ApplyOut
 	}
 
 	// Apply tags
-	if len(tags) > 0 {
-		u.applyTags(ctx, service, tags, output)
-	}
+	u.applyTagsAndRebase(ctx, service, entries, tags, output)
 
 	// Calculate total failures
 	totalFailed := output.EntryFailed + output.TagFailed
@@ -269,10 +267,22 @@ func (u *ApplyUseCase) applyEntries(ctx context.Context, service staging.Service
 	})
 }
 
-func (u *ApplyUseCase) applyTags(ctx context.Context, service staging.Service, tags map[staging.EntryKey]staging.TagEntry, output *ApplyOutput) {
+// applyTags applies the tag changes, except those of failedEntries (see
+// applyTagsAndRebase), which it reports as failed.
+func (u *ApplyUseCase) applyTags(
+	ctx context.Context,
+	service staging.Service,
+	tags map[staging.EntryKey]staging.TagEntry,
+	failedEntries maputil.Set[staging.EntryKey],
+	output *ApplyOutput,
+) {
 	// Execute tag apply operations in parallel, each through the strategy scoped
 	// to the tagged item's own namespace.
 	results := parallel.ExecuteMap(ctx, tags, func(ctx context.Context, key staging.EntryKey, tagEntry staging.TagEntry) (struct{}, error) {
+		if failedEntries.Contains(key) {
+			return struct{}{}, errApplyTagsHeld
+		}
+
 		strategy, err := u.strategyForNamespace(key.Namespace)
 		if err != nil {
 			return struct{}{}, err
