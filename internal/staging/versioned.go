@@ -238,8 +238,9 @@ func (versionedSecretHooks) update(ctx context.Context, store provider.Store, na
 	}
 
 	// Put would create a secret that was deleted since, and would silently drop a
-	// current binary value (#469). Any other probe failure is left for Put to
-	// surface, so a transient read error does not fail the apply.
+	// current binary value (#469). Any other probe failure is left to Put:
+	// the conflict check has read the secret already, and --ignore-conflicts is for
+	// callers that may write but not read.
 	_, err := store.Get(ctx, name, provider.VersionRef{})
 
 	switch {

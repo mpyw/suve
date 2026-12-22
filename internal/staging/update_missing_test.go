@@ -2,6 +2,7 @@ package staging_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -58,4 +59,30 @@ func TestApply_UpdateMissing(t *testing.T) {
 			require.EqualError(t, err, tt.wantErr)
 		})
 	}
+}
+
+// TestApply_UpdateUnreadable checks what happens when the read before an update
+// fails for a reason other than "not found".
+func TestApply_UpdateUnreadable(t *testing.T) {
+	t.Parallel()
+
+	denied := errors.New("denied")
+	put := false
+	store := &providermock.Store{
+		GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) { return nil, denied },
+		PutFunc: func(
+			context.Context, string, string, domain.ValueType, string, ...provider.WriteOption,
+		) (domain.Version, error) {
+			put = true
+
+			return domain.Version{}, nil
+		},
+	}
+	update := staging.Entry{Operation: staging.OperationUpdate, Value: new("v")}
+
+	require.ErrorIs(t, staging.NewAzureParamStrategy(store).Apply(t.Context(), "item", update), denied)
+	assert.False(t, put, "App Configuration has no other check, so it must not write")
+
+	require.NoError(t, staging.NewAzureSecretStrategy(store).Apply(t.Context(), "item", update))
+	assert.True(t, put, "a caller that may write but not read can still apply")
 }

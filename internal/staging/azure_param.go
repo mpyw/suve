@@ -76,10 +76,14 @@ func (s *AzureParamStrategy) applyUpdate(ctx context.Context, name string, entry
 		return nil
 	}
 
-	// Put would create a setting that was deleted since. Any other probe failure is
-	// left for Put to surface.
-	if _, err := s.store.Get(ctx, name, provider.VersionRef{}); errors.Is(err, provider.ErrNotFound) {
-		return fmt.Errorf("setting not found: %s", name)
+	// Put would create a setting that was deleted since. No conflict check guards
+	// this service, so a failed read must not reach Put either.
+	if _, err := s.store.Get(ctx, name, provider.VersionRef{}); err != nil {
+		if errors.Is(err, provider.ErrNotFound) {
+			return fmt.Errorf("setting not found: %s", name)
+		}
+
+		return fmt.Errorf("failed to get existing setting: %w", err)
 	}
 
 	// Last-write-wins: Put overwrites the current value unconditionally.
