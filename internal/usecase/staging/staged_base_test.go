@@ -126,15 +126,36 @@ func TestStagedBase_TagOnUpdateOfMissing(t *testing.T) {
 	require.ErrorIs(t, err, transition.ErrCannotUntagNotFound)
 }
 
-// TestStagedBase_RestoreKeepsValueType covers #1137.
-func TestStagedBase_RestoreKeepsValueType(t *testing.T) {
+// TestStagedBase_RestoreKeepsSecretType covers #1137.
+func TestStagedBase_RestoreKeepsSecretType(t *testing.T) {
 	t.Parallel()
+
+	for staged, want := range map[domain.ValueType]domain.ValueType{
+		domain.ValueTypeSecret: domain.ValueTypeSecret,
+		// The restored value may be an old secret, so the type of the remote wins.
+		domain.ValueTypePlaintext: domain.ValueTypeSecret,
+		domain.ValueTypeList:      domain.ValueTypeSecret,
+	} {
+		t.Run(string(staged), func(t *testing.T) {
+			t.Parallel()
+
+			stagedBaseRestore(t, staged, want)
+		})
+	}
+}
+
+func stagedBaseRestore(t *testing.T, staged, want domain.ValueType) {
+	t.Helper()
 
 	r, store := &stagedBaseRemote{versions: map[string]string{"#1": "first"}}, testutil.NewMockStore()
 	r.write("second")
 
+	if staged != domain.ValueTypeSecret {
+		r.entry.Type = domain.ValueTypeSecret
+	}
+
 	_, err := (&usecase.EditUseCase{Strategy: r.strategy(), Store: store}).Execute(t.Context(),
-		usecase.EditInput{Key: stagedBaseKey(), Value: "mine", ValueType: domain.ValueTypeSecret, Description: "note"})
+		usecase.EditInput{Key: stagedBaseKey(), Value: "mine", ValueType: staged, Description: "note"})
 	require.NoError(t, err)
 
 	_, err = (&usecase.ResetUseCase{Parser: r.strategy(), Fetcher: r.strategy(), Store: store}).
@@ -147,7 +168,7 @@ func TestStagedBase_RestoreKeepsValueType(t *testing.T) {
 
 	require.NoError(t, stagedBaseApply(t, r, store))
 	assert.Equal(t, "first", r.entry.Value)
-	assert.Equal(t, domain.ValueTypeSecret, r.putType)
+	assert.Equal(t, want, r.putType)
 }
 
 // TestStagedBase_MergeKeepsEarlierTagBase covers the import side of #1136.

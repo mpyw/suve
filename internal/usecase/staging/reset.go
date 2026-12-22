@@ -198,9 +198,10 @@ func (u *ResetUseCase) restore(ctx context.Context, spec, name, namespace string
 		baseModifiedAt = &lastModified
 	}
 
-	// Keep a staged value type, as the edit use case does, so that restoring a value
-	// never downgrades a staged SecureString. A staged description is dropped on
-	// purpose (#990).
+	// Keep a staged secret type, so that restoring a value never downgrades a staged
+	// SecureString. Any other staged type is dropped: the restored value may be an
+	// old secret, and apply then keeps the type the resource has. A staged
+	// description is dropped on purpose (#990).
 	var valueType domain.ValueType
 
 	staged, err := u.Store.GetEntry(ctx, service, key)
@@ -208,7 +209,7 @@ func (u *ResetUseCase) restore(ctx context.Context, spec, name, namespace string
 		return nil, err
 	}
 
-	if staged != nil {
+	if staged != nil && staged.ValueType == domain.ValueTypeSecret {
 		valueType = staged.ValueType
 	}
 
