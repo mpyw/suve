@@ -20,8 +20,9 @@ import (
 // same resource failed.
 var errApplyTagsHeld = errors.New("not applied: the value change of the same resource failed")
 
-// applyTagsAndRebase applies the tags, once the entries are applied, and gives
-// what is still staged a base time that includes this apply's own writes.
+// applyTagsAndRebase applies the tags, once the entries are applied. Where a
+// resource had a value change in this apply, it gives what is still staged a base
+// time that includes this apply's own value write.
 //
 // Tags wait for the value change of their resource. They would otherwise land on
 // a resource that is not the one the user staged, such as one that somebody else
