@@ -399,8 +399,9 @@ func (s *State) Merge(other *State) {
 // wholesale silently drops the base side's pending Add/Remove. The incoming
 // (envelope) side wins per tag-key: its Add value overrides, and an
 // Add-vs-Remove clash on the same tag-key resolves to whichever side incoming
-// chose. Tag-keys only present in base are preserved (union). Non-tag fields
-// (StagedAt, BaseModifiedAt) follow the winning envelope.
+// chose. Tag-keys only present in base are preserved (union). StagedAt follows the
+// incoming side. BaseModifiedAt is the earlier of the two: the merged delta holds
+// changes of both sides, so a write after either base must stay a conflict.
 func mergeTagEntry(base, incoming TagEntry) TagEntry {
 	tagKeys := maputil.NewSet[string]()
 	for k := range base.Add {
@@ -436,6 +437,9 @@ func mergeTagEntry(base, incoming TagEntry) TagEntry {
 	}
 
 	merged := incoming
+	if base.BaseModifiedAt != nil && (merged.BaseModifiedAt == nil || base.BaseModifiedAt.Before(*merged.BaseModifiedAt)) {
+		merged.BaseModifiedAt = base.BaseModifiedAt
+	}
 
 	if len(add) == 0 {
 		add = nil

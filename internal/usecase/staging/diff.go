@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/samber/lo"
 
@@ -257,6 +258,12 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 			return DiffEntry{}, fmt.Errorf("failed to unstage %s: %w", key.Name, err)
 		}
 
+		if entry.Operation == staging.OperationCreate {
+			if err := u.setTagBase(ctx, key, fetchResult.LastModified); err != nil {
+				return DiffEntry{}, err
+			}
+		}
+
 		return DiffEntry{
 			Name:      key.Name,
 			Namespace: key.Namespace,
@@ -276,6 +283,33 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 		Description:      entry.Description,
 		Secret:           fetchResult.Secret,
 	}, nil
+}
+
+// setTagBase gives the tags that were staged with a Create the remote this diff
+// compared with as their conflict base. They had none, as the resource did not
+// exist, and without one no later write would be detected.
+func (u *DiffUseCase) setTagBase(ctx context.Context, key staging.EntryKey, modified time.Time) error {
+	if modified.IsZero() {
+		return nil
+	}
+
+	service := u.Strategy.Service()
+
+	tag, err := u.Store.GetTag(ctx, service, key)
+	if errors.Is(err, staging.ErrNotStaged) || (err == nil && tag.BaseModifiedAt != nil) {
+		return nil
+	}
+
+	if err == nil {
+		tag.BaseModifiedAt = &modified
+		err = u.Store.StageTag(ctx, service, key, *tag)
+	}
+
+	if err != nil {
+		return fmt.Errorf("failed to update the staged tags of %s: %w", key.Name, err)
+	}
+
+	return nil
 }
 
 // handleFetchError turns a failed remote fetch into a diff row. A not-found
