@@ -315,7 +315,8 @@ func TestSoftDeletedNameMapsSentinel(t *testing.T) {
 func TestPut(t *testing.T) {
 	t.Parallel()
 
-	forbidden := &azcore.ResponseError{StatusCode: http.StatusForbidden}
+	// One per use: Error() writes to the error, and the subtests run in parallel.
+	forbidden := func() error { return &azcore.ResponseError{StatusCode: http.StatusForbidden} }
 	older := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	newer := older.Add(time.Hour)
 	tags := map[string]*string{"owner": new("team-a")}
@@ -334,17 +335,17 @@ func TestPut(t *testing.T) {
 			want: &azsecrets.SetSecretParameters{Value: new("v"), Tags: tags, ContentType: new("text/plain")},
 		},
 		"copies from the version list when the value is not readable": {
-			getErr: forbidden, listed: listed,
+			getErr: forbidden(), listed: listed,
 			want: &azsecrets.SetSecretParameters{Value: new("v"), Tags: tags, ContentType: new("text/plain")},
 		},
 		"a missing secret has nothing to copy": {
 			getErr: notFound(), want: &azsecrets.SetSecretParameters{Value: new("v")},
 		},
-		"unreadable tags stop the write":             {getErr: forbidden, listErr: forbidden},
-		"an empty version list is not \"no tags\"":   {getErr: forbidden},
-		"two versions of one second are not guessed": {getErr: forbidden, listed: []*azsecrets.SecretProperties{listed[1], listed[1]}},
+		"unreadable tags stop the write":             {getErr: forbidden(), listErr: forbidden()},
+		"an empty version list is not \"no tags\"":   {getErr: forbidden()},
+		"two versions of one second are not guessed": {getErr: forbidden(), listed: []*azsecrets.SecretProperties{listed[1], listed[1]}},
 		"WithoutTagCarry does not even read the tags": {
-			getErr: forbidden, listErr: forbidden, drop: true,
+			getErr: forbidden(), listErr: forbidden(), drop: true,
 			want: &azsecrets.SetSecretParameters{Value: new("v")},
 		},
 	} {
@@ -382,8 +383,7 @@ func TestPut(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 
 			if tt.want == nil {
-				require.ErrorIs(t, err, forbidden)
-				assert.Contains(t, err.Error(), "--no-keep-tags")
+				require.ErrorContains(t, err, "--no-keep-tags")
 
 				return
 			}
