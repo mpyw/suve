@@ -197,7 +197,7 @@ func TestGlobalExport(t *testing.T) {
 		stdout, stderr, err := exportRunLeafCmd(t, globalExportCmd(scope), nil, filepath.Join(t.TempDir(), "backup"))
 		require.NoError(t, err)
 		assert.NotContains(t, stdout, "cleared")
-		assert.Contains(t, stderr, "some are still staged")
+		assert.Contains(t, stderr, "still staged")
 		assert.False(t, exportWorkingState(t, scope).IsEmpty())
 	})
 

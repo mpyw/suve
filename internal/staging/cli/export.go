@@ -356,7 +356,7 @@ func exportAction(service staging.Service, resolver staging.ScopeResolver) func(
 
 		switch {
 		case notCleared:
-			output.Warning(cmd.Root().ErrWriter, "Staged changes exported, but some are still staged. A later apply writes them.")
+			output.Warning(cmd.Root().ErrWriter, "Exported, but some or all of the changes are still staged. A later apply writes them.")
 		case encrypted && kept:
 			output.Success(cmd.Root().Writer, "Staged changes exported (encrypted, kept in the working staging area)")
 		case encrypted:
