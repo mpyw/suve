@@ -1034,6 +1034,26 @@ func (s *Store) UnstageTag(_ context.Context, service staging.Service, key stagi
 	return s.writeServiceState(service, state)
 }
 
+// ReplaceItem makes entry the only staged change of key, in one write.
+func (s *Store) ReplaceItem(_ context.Context, service staging.Service, key staging.EntryKey, entry *staging.Entry) error {
+	defer s.lock()()
+
+	state, err := s.readFile(s.pathFor(service))
+	if err != nil {
+		return err
+	}
+
+	delete(state.Tags[service], key)
+
+	if entry == nil {
+		delete(state.Entries[service], key)
+	} else {
+		state.Entries[service][key] = *entry
+	}
+
+	return s.writeServiceState(service, state)
+}
+
 // UnstageAll removes all staged changes for a service.
 // If service is empty, all supported services are cleared.
 func (s *Store) UnstageAll(_ context.Context, service staging.Service) error {

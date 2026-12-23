@@ -56,6 +56,9 @@ type writeOperator interface {
 	UnstageEntry(ctx context.Context, service staging.Service, key staging.EntryKey) error
 	// UnstageTag removes the staged tag changes identified by key.
 	UnstageTag(ctx context.Context, service staging.Service, key staging.EntryKey) error
+	// ReplaceItem makes entry the only staged change of key, in one write: tag
+	// changes of key are dropped. With a nil entry nothing of key stays staged.
+	ReplaceItem(ctx context.Context, service staging.Service, key staging.EntryKey, entry *staging.Entry) error
 	// UnstageAll removes all staged changes for a service.
 	UnstageAll(ctx context.Context, service staging.Service) error
 }
