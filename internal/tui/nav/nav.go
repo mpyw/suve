@@ -6,6 +6,8 @@
 package nav
 
 import (
+	"time"
+
 	"github.com/mpyw/suve/internal/tui/data"
 )
 
@@ -66,6 +68,9 @@ type OpenEntryForm struct {
 	// GUI's dedicated StagingEdit/StagingAddTag calls, which offer no immediate mode.
 	StagedOnly  bool
 	Description string
+	// BaseModifiedAt is the modified time of the remote value that seeds an edit;
+	// nil when a staged value seeds it.
+	BaseModifiedAt *time.Time
 	// DeleteStagedKeys is the set of (name, namespace) keys currently staged for
 	// deletion, carried into a create dialog so the name field can reject a name
 	// that is delete-staged client-side (an inline friendly message) instead of

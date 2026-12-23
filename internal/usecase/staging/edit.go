@@ -27,6 +27,10 @@ type EditInput struct {
 	// existing (staged or cloud) type, so callers that do not set it keep the
 	// prior type-preserving behavior.
 	ValueType domain.ValueType
+	// BaseModifiedAt is the modified time of the remote value the user was shown
+	// before editing, so that a write made in between is a conflict. Nil when
+	// nothing was shown: the base is then the remote at the time of this call.
+	BaseModifiedAt *time.Time
 }
 
 // EditOutput holds the result of the edit use case.
@@ -92,6 +96,11 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 
 	// Build entry state from already-fetched data (avoid redundant GetEntry call)
 	entryState, existingBaseModifiedAt := u.buildEntryState(stagedEntry, currentValue)
+
+	// What the user was shown counts, also when this second read reports no time.
+	if input.BaseModifiedAt != nil {
+		remoteBaseModifiedAt = input.BaseModifiedAt
+	}
 
 	// Use existing BaseModifiedAt if available, otherwise use the remote one
 	baseModifiedAt := existingBaseModifiedAt

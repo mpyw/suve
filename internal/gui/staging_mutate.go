@@ -11,6 +11,8 @@ package gui
 
 import (
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/mpyw/suve/internal/maputil"
 	"github.com/mpyw/suve/internal/provider"
@@ -60,8 +62,21 @@ func (a *App) StagingAdd(service, name, value, namespace string) (*StagingAddRes
 
 // StagingEdit stages an update operation for an existing item. namespace selects
 // the Azure App Configuration namespace of the setting (empty for the
-// null/default namespace and every other provider).
-func (a *App) StagingEdit(service, name, value, namespace string) (*StagingEditResult, error) {
+// null/default namespace and every other provider). baseModifiedAt is the
+// BaseModifiedAt of the show result the user edited, or empty when the form showed
+// a staged value; a write made after it is a conflict on apply.
+func (a *App) StagingEdit(service, name, value, namespace, baseModifiedAt string) (*StagingEditResult, error) {
+	var base *time.Time
+
+	if baseModifiedAt != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, baseModifiedAt)
+		if err != nil {
+			return nil, fmt.Errorf("invalid base modified time: %w", err)
+		}
+
+		base = &parsed
+	}
+
 	sc := a.currentScope()
 
 	store, err := a.getStagingStoreScoped(sc, kindForService(service))
@@ -80,8 +95,9 @@ func (a *App) StagingEdit(service, name, value, namespace string) (*StagingEditR
 	}
 
 	result, err := uc.Execute(a.ctx, stagingusecase.EditInput{
-		Key:   staging.EntryKey{Name: name, Namespace: namespace},
-		Value: value,
+		Key:            staging.EntryKey{Name: name, Namespace: namespace},
+		Value:          value,
+		BaseModifiedAt: base,
 	})
 	if err != nil {
 		return nil, err

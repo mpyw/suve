@@ -4,6 +4,9 @@ import { Page } from '@playwright/test';
 // Type Definitions
 // ============================================================================
 
+// The modified time every mocked Show reports, which a staged edit passes back.
+export const MOCK_BASE_MODIFIED_AT = '2026-01-02T03:04:05.123456789Z';
+
 export interface Parameter {
   name: string;
   type: 'String' | 'SecureString' | 'StringList';
@@ -169,6 +172,7 @@ export interface ExportFile {
 }
 
 export interface MockState {
+  baseModifiedAt?: string;
   params: Parameter[];
   secrets: Secret[];
   stagedParam: StagedEntry[];
@@ -805,7 +809,7 @@ export async function getBindingArgs(page: Page, name: string): Promise<unknown[
 // ============================================================================
 
 export async function setupWailsMocks(page: Page, customState?: Partial<MockState>) {
-  const state = { ...defaultMockState, ...customState };
+  const state = { ...defaultMockState, baseModifiedAt: MOCK_BASE_MODIFIED_AT, ...customState };
 
   await page.addInitScript((mockState: MockState) => {
     // Track state changes during test
@@ -1122,6 +1126,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
           description: param?.description ?? '',
           lastModified: currentVersion?.lastModified || new Date().toISOString(),
           tags,
+          baseModifiedAt: state.baseModifiedAt,
         };
       },
       // Only AWS SSM has value types; Azure App Configuration is untyped
@@ -1258,6 +1263,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
           description: secret?.description ?? '',
           createdDate: new Date().toISOString(),
           tags,
+          baseModifiedAt: state.baseModifiedAt,
         };
       },
       SecretLog: async (name: string, _limit?: number) => {

@@ -127,6 +127,7 @@ func (s *paramSource) Show(ctx context.Context, name, namespace string) (Detail,
 		Description: out.Description,
 		Namespace:   namespace,
 		TypeLabel:   typeLabel(out.Type, true),
+		Modified:    out.LastModified,
 		Tags: lo.Map(out.Tags, func(t param.ShowTag, _ int) Tag {
 			return Tag{Key: t.Key, Value: t.Value}
 		}),

@@ -36,7 +36,7 @@ func (capMutator) Create(context.Context, data.StagedKey, string, string, string
 	return data.WriteOutcome{}, nil
 }
 
-func (capMutator) Update(context.Context, data.StagedKey, string, string, string, bool) (data.WriteOutcome, error) {
+func (capMutator) Update(context.Context, data.StagedKey, string, string, string, *time.Time, bool) (data.WriteOutcome, error) {
 	return data.WriteOutcome{}, nil
 }
 

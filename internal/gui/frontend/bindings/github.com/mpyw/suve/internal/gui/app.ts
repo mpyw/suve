@@ -423,10 +423,12 @@ export function StagingDiff(service: string, name: string): $CancellablePromise<
 /**
  * StagingEdit stages an update operation for an existing item. namespace selects
  * the Azure App Configuration namespace of the setting (empty for the
- * null/default namespace and every other provider).
+ * null/default namespace and every other provider). baseModifiedAt is the
+ * BaseModifiedAt of the show result the user edited, or empty when the form showed
+ * a staged value; a write made after it is a conflict on apply.
  */
-export function StagingEdit(service: string, name: string, value: string, $namespace: string): $CancellablePromise<$models.StagingEditResult | null> {
-    return $Call.ByID(2042282081, service, name, value, $namespace).then(($result: any) => {
+export function StagingEdit(service: string, name: string, value: string, $namespace: string, baseModifiedAt: string): $CancellablePromise<$models.StagingEditResult | null> {
+    return $Call.ByID(2042282081, service, name, value, $namespace, baseModifiedAt).then(($result: any) => {
         return $$createType53($result);
     });
 }

@@ -46,7 +46,7 @@ func (*recordingMutator) Create(context.Context, data.StagedKey, string, string,
 	return data.WriteOutcome{}, nil
 }
 
-func (*recordingMutator) Update(context.Context, data.StagedKey, string, string, string, bool) (data.WriteOutcome, error) {
+func (*recordingMutator) Update(context.Context, data.StagedKey, string, string, string, *time.Time, bool) (data.WriteOutcome, error) {
 	return data.WriteOutcome{}, nil
 }
 

@@ -340,6 +340,11 @@ export class ParamShowResult {
     "lastModified"?: string;
     "tags": ParamShowTag[];
 
+    /**
+     * BaseModifiedAt is the modified time in full precision, for StagingEdit.
+     */
+    "baseModifiedAt"?: string;
+
     /** Creates a new ParamShowResult instance. */
     constructor($$source: Partial<ParamShowResult> = {}) {
         if (!("name" in $$source)) {
@@ -835,6 +840,11 @@ export class SecretShowResult {
      * Extra is the provider's display-only metadata, in order.
      */
     "extra": SecretExtraField[];
+
+    /**
+     * BaseModifiedAt is the modified time in full precision, for StagingEdit.
+     */
+    "baseModifiedAt"?: string;
 
     /** Creates a new SecretShowResult instance. */
     constructor($$source: Partial<SecretShowResult> = {}) {

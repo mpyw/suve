@@ -8,6 +8,7 @@ package data
 
 import (
 	"context"
+	"time"
 
 	"github.com/mpyw/suve/internal/capability"
 	"github.com/mpyw/suve/internal/provider"
@@ -44,7 +45,7 @@ func (m *secretMutator) Create(
 	if staged {
 		return m.stage(func(strategy staging.FullStrategy, st store.ReadWriteOperator) (WriteOutcome, error) {
 			// Secrets have no value-type axis, so no value type is staged.
-			return mutatorStageEntry(ctx, strategy, st, key, value, description, "", mutatorStageOpCreate)
+			return mutatorStageEntry(ctx, strategy, st, key, value, description, "", nil, mutatorStageOpCreate)
 		})
 	}
 
@@ -55,12 +56,12 @@ func (m *secretMutator) Create(
 }
 
 func (m *secretMutator) Update(
-	ctx context.Context, key StagedKey, value, _, description string, staged bool,
+	ctx context.Context, key StagedKey, value, _, description string, base *time.Time, staged bool,
 ) (WriteOutcome, error) {
 	if staged {
 		return m.stage(func(strategy staging.FullStrategy, st store.ReadWriteOperator) (WriteOutcome, error) {
 			// Secrets have no value-type axis, so no value type is staged.
-			return mutatorStageEntry(ctx, strategy, st, key, value, description, "", mutatorStageOpEdit)
+			return mutatorStageEntry(ctx, strategy, st, key, value, description, "", base, mutatorStageOpEdit)
 		})
 	}
 

@@ -3,6 +3,7 @@ package staging
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/samber/lo"
 
@@ -19,6 +20,9 @@ type BaselineInput struct {
 type BaselineOutput struct {
 	Value        string
 	isStagedEdit bool // True if the baseline is from a staged edit (not the remote store)
+	// BaseModifiedAt is the modified time of the remote value; nil for a staged
+	// value, which has its own base. Pass it to EditInput.
+	BaseModifiedAt *time.Time
 }
 
 // Baseline returns the baseline value for editing (staged value if exists, otherwise from the remote store).
@@ -55,5 +59,10 @@ func (u *EditUseCase) fetchBaselineFromRemote(ctx context.Context, name string) 
 		return nil, err
 	}
 
-	return &BaselineOutput{Value: result.Value}, nil
+	output := &BaselineOutput{Value: result.Value}
+	if !result.LastModified.IsZero() {
+		output.BaseModifiedAt = &result.LastModified
+	}
+
+	return output, nil
 }

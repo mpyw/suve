@@ -62,6 +62,7 @@ func (s *secretSource) Show(ctx context.Context, name, _ string) (Detail, error)
 		State:       out.State,
 		Labels:      out.Labels,
 		Description: out.Description,
+		Modified:    out.Modified,
 		Tags: lo.Map(out.Tags, func(t secret.ShowTag, _ int) Tag {
 			return Tag{Key: t.Key, Value: t.Value}
 		}),

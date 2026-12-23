@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -68,6 +69,8 @@ type EntryFormInput struct {
 	// review can never launch an immediate write that bypasses the staging store.
 	StagedOnly  bool
 	Description string
+	// BaseModifiedAt is the modified time of the remote value that seeds an edit.
+	BaseModifiedAt *time.Time
 	// DeleteStagedKeys lets a create dialog reject a name already staged for
 	// deletion with an inline validation error (#692). Unset for an edit.
 	DeleteStagedKeys map[data.StagedKey]struct{}
@@ -86,6 +89,8 @@ type entryForm struct {
 	styles  styles.Styles
 
 	edit bool
+	// baseModifiedAt is passed on to a staged edit as its conflict base.
+	baseModifiedAt *time.Time
 
 	// stagedOnly hides the mode toggle and forces a staged write (the staging
 	// review page's edit path); the browser leaves it false and keeps the toggle.
@@ -151,6 +156,7 @@ func NewEntryForm(in EntryFormInput) (Model, tea.Cmd) {
 		svcCap:           svcCap,
 		service:          in.Service,
 		styles:           in.Styles,
+		baseModifiedAt:   in.BaseModifiedAt,
 		edit:             in.Edit,
 		name:             in.Name,
 		namespace:        in.Namespace,
@@ -560,12 +566,12 @@ func (d *entryForm) submit() tea.Cmd {
 	}
 
 	value, description := d.value, d.description
-	edit := d.edit
+	edit, base := d.edit, d.baseModifiedAt
 	mut, ctx := d.mutator, d.ctx
 
 	return runMutation(func() (data.WriteOutcome, error) {
 		if edit {
-			return mut.Update(ctx, key, value, valueType, description, staged)
+			return mut.Update(ctx, key, value, valueType, description, base, staged)
 		}
 
 		return mut.Create(ctx, key, value, valueType, description, staged)

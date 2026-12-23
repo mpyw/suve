@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
@@ -210,15 +211,18 @@ func TestSelectionMoveResetsDetailOK(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "/app/b", del.Name, "openDelete uses the live selection, not the stale detail")
 
+	modified := time.Unix(1, 0)
+
 	// When B's detail lands, detailOK is true again and now describes B; openEdit
 	// then seeds B (not A).
-	m, _ = update(t, m, detailLoadedMsg{seq: m.detailSeq, d: data.Detail{Name: "/app/b", Value: "bbb"}})
+	m, _ = update(t, m, detailLoadedMsg{seq: m.detailSeq, d: data.Detail{Name: "/app/b", Value: "bbb", Modified: &modified}})
 	require.True(t, m.detailOK)
 	editCmd := m.openEdit()
 	require.NotNil(t, editCmd)
 	form, ok := editCmd().(nav.OpenEntryForm)
 	require.True(t, ok)
 	assert.Equal(t, "/app/b", form.Name, "openEdit seeds the freshly loaded entry")
+	assert.Equal(t, &modified, form.BaseModifiedAt, "openEdit passes the time of the value it shows")
 
 	// A same-entry reload keeps detailOK true — no value-pane flicker.
 	_ = m.selectionCmd()

@@ -85,19 +85,26 @@ func (r *editRunner) run(ctx context.Context, opts editOptions) error {
 	// An explicit value (argument or stdin) goes to the use case as given; it
 	// reports a value equal to the remote one as skipped. Only an unchanged
 	// editor result is a no-op here.
-	if !opts.valueFromStdin && !opts.hasValue && newValue == baseline.Value {
+	edited := !opts.valueFromStdin && !opts.hasValue
+	if edited && newValue == baseline.Value {
 		output.Info(r.stdout, "No changes made.")
 
 		return nil
 	}
 
-	// Execute the edit use case
-	result, err := r.useCase.Execute(ctx, stagingusecase.EditInput{
+	input := stagingusecase.EditInput{
 		Key:         staging.EntryKey{Name: opts.name, Namespace: opts.namespace},
 		Value:       newValue,
 		Description: opts.description,
 		ValueType:   opts.valueType,
-	})
+	}
+	// Only the editor showed the baseline to the user.
+	if edited {
+		input.BaseModifiedAt = baseline.BaseModifiedAt
+	}
+
+	// Execute the edit use case
+	result, err := r.useCase.Execute(ctx, input)
 	if err != nil {
 		return err
 	}

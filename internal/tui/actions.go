@@ -55,7 +55,7 @@ func (m *App) openEntryForm(req nav.OpenEntryForm) tea.Cmd {
 		Ctx: m.runCtx, Mutator: mut, Service: req.Service, Styles: m.styles,
 		Edit: req.Edit, Name: req.Name, Namespace: req.Namespace,
 		Value: req.Value, TypeLabel: req.TypeLabel, Description: req.Description,
-		StagedOnly: req.StagedOnly, DeleteStagedKeys: req.DeleteStagedKeys,
+		StagedOnly: req.StagedOnly, DeleteStagedKeys: req.DeleteStagedKeys, BaseModifiedAt: req.BaseModifiedAt,
 	})
 
 	return m.pushDialog(d, cmd)

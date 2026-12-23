@@ -65,6 +65,8 @@ type SecretShowResult struct {
 	Tags        []SecretShowTag `json:"tags"`
 	// Extra is the provider's display-only metadata, in order.
 	Extra []SecretExtraField `json:"extra"`
+	// BaseModifiedAt is the modified time in full precision, for StagingEdit.
+	BaseModifiedAt string `json:"baseModifiedAt,omitempty"`
 }
 
 // SecretLogResult represents the result of showing secret history.
@@ -186,6 +188,10 @@ func (a *App) SecretShow(specStr string) (*SecretShowResult, error) {
 	}
 	if result.CreatedDate != nil {
 		r.CreatedDate = timeutil.FormatRFC3339(*result.CreatedDate)
+	}
+
+	if result.Modified != nil {
+		r.BaseModifiedAt = result.Modified.Format(time.RFC3339Nano)
 	}
 
 	return r, nil
