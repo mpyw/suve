@@ -10,6 +10,7 @@
 package tui
 
 import (
+	"bytes"
 	"context"
 	"sync"
 	"testing"
@@ -95,24 +96,30 @@ func TestTUI_EntryTabToOKSubmits(t *testing.T) {
 
 	tm := teatest.NewTestModel(t, newDialogHost(m, cmd), teatest.WithInitialTermSize(goldenTermWidth, goldenTermHeight))
 
-	send := func(k tea.KeyPressMsg) {
-		tm.Send(k)
-		time.Sleep(25 * time.Millisecond)
-	}
-	typeStr := func(s string) {
-		for _, r := range s {
-			send(tea.KeyPressMsg{Code: r, Text: string(r)})
-		}
-	}
-	tab := func() { send(tea.KeyPressMsg{Code: tea.KeyTab}) }
-	enter := func() { send(tea.KeyPressMsg{Code: tea.KeyEnter}) }
+	var screen bytes.Buffer
 
-	typeStr("myname")
-	enter()            // Name (single-line) -> Value
-	typeStr("myvalue") // Enter here would be a newline, so Tab advances instead
-	tab()              // Value -> Description
-	typeStr("mydesc")
-	tab()   // Description -> [ OK ]
+	// The focus moves through a command roundtrip, so a key sent right after it can
+	// still reach the previous field. Wait for the focus bar on the field, and for
+	// the typed text, before the next key.
+	typeInto := func(title, text string) {
+		waitForInBuf(t, tm, &screen, "┃ "+title)
+
+		for _, r := range text {
+			tm.Send(tea.KeyPressMsg{Code: r, Text: string(r)})
+		}
+
+		waitForInBuf(t, tm, &screen, text)
+	}
+	tab := func() { tm.Send(tea.KeyPressMsg{Code: tea.KeyTab}) }
+	enter := func() { tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter}) }
+
+	typeInto("Name", "myname")
+	enter()                      // Name (single-line) -> Value
+	typeInto("Value", "myvalue") // Enter here would be a newline, so Tab advances instead
+	tab()                        // Value -> Description
+	typeInto("Description", "mydesc")
+	tab() // Description -> [ OK ]
+	waitForInBuf(t, tm, &screen, "┃  [ OK ]")
 	enter() // OK -> complete -> Stage/Apply popup (async)
 
 	// Enter on [ OK ] completes the huh form, but the form reaches StateCompleted
@@ -120,9 +127,9 @@ func TestTUI_EntryTabToOKSubmits(t *testing.T) {
 	// Stage/Apply popup a loop iteration later. Gate the commit Enter below on the
 	// popup being RENDERED — under CI load a blind Enter would otherwise arrive
 	// before the popup is up, be forwarded back into the completed form, and never
-	// reach the mutator (created stays false, #796 class). waitFor matches the
+	// reach the mutator (created stays false, #796 class). The wait matches the
 	// vt-rendered screen, not the raw stream.
-	waitFor(t, tm, "Apply immediately")
+	waitForInBuf(t, tm, &screen, "Apply immediately")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter}) // popup: commit (staged default)
 

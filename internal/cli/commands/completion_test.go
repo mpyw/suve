@@ -67,6 +67,20 @@ func TestTUILaunch_ShellCompletion(t *testing.T) {
 
 	t.Cleanup(func() { os.Args = origArgs })
 
+	// The launch detects the provider from the machine, so hide the developer's own.
+	for _, name := range []string{
+		"AWS_ACCESS_KEY_ID", "AWS_VAULT", "AWS_PROFILE", "AWS_DEFAULT_PROFILE",
+		"AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+		"AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE",
+		"GOOGLE_CLOUD_PROJECT", "AZURE_KEYVAULT_NAME", "AZURE_APPCONFIG_NAME",
+	} {
+		t.Setenv(name, "")
+	}
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
 	// A pristine App with no active provider, then wrap in the --tui Before hook.
 	App = MakeAppWithDetect(detect.Result{})
 
