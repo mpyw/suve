@@ -17,12 +17,11 @@ type conflictLastModifiedResults = map[EntryKey]*parallel.Result[time.Time]
 // for conflicts and returns the merged set of conflicting EntryKeys.
 //
 //   - Create: conflicts if the resource now exists (someone else created it).
-//   - Update/Delete with BaseModifiedAt: conflicts if the remote was modified
-//     after the base time.
-//   - Tag change with BaseModifiedAt: conflicts if the remote was modified after
-//     the tags were fetched. A tag change without a base time cannot be checked,
-//     and a remote that no longer exists is skipped (the tag apply fails on its
-//     own).
+//   - Update/Delete with BaseModifiedAt: conflicts if the remote's modified time
+//     is no longer the base time.
+//   - Tag change with BaseModifiedAt: conflicts on the same condition. A tag change
+//     without a base time cannot be checked, and a remote that no longer exists is
+//     skipped (the tag apply fails on its own).
 //
 // The check fails closed: when a probe fails for any reason other than
 // ResourceNotFoundError (throttling, a network error, a read-denied policy),
@@ -65,18 +64,19 @@ func CheckEntryAndTagConflicts(
 		return nil, err
 	}
 
-	// Create: conflict if the resource now exists (someone else created it).
+	// Create: conflict if the resource now exists (someone else created it). Its
+	// modified time does not matter: App Configuration staging reports none.
 	for key := range toCheckCreate {
 		result := results[key]
-		if result.Err == nil && !result.Value.IsZero() {
+		if result.Err == nil {
 			conflicts[key] = struct{}{}
 		}
 	}
 
-	// Update/Delete and tag changes: conflict if the remote was modified after
-	// the staged base time.
-	markConflictsModifiedAfterBase(toCheckModified, func(e Entry) time.Time { return *e.BaseModifiedAt }, results, conflicts)
-	markConflictsModifiedAfterBase(toCheckTags, func(t TagEntry) time.Time { return *t.BaseModifiedAt }, results, conflicts)
+	// Update/Delete and tag changes: conflict if the remote's modified time
+	// is no longer the staged base time.
+	markConflictsMovedFromBase(toCheckModified, func(e Entry) time.Time { return *e.BaseModifiedAt }, results, conflicts)
+	markConflictsMovedFromBase(toCheckTags, func(t TagEntry) time.Time { return *t.BaseModifiedAt }, results, conflicts)
 
 	return conflicts, nil
 }
@@ -158,16 +158,18 @@ func fetchConflictLastModified(ctx context.Context, resolve ApplyStrategyResolve
 	})
 }
 
-// markConflictsModifiedAfterBase adds to conflicts every key whose remote was modified
-// strictly after its staged base time. A not-found fetch or a zero time (the
-// remote no longer exists) is not a conflict: there is no newer version to
-// lose. Other fetch errors never reach here (see conflictProbeErrors). base
+// markConflictsMovedFromBase adds to conflicts every key whose remote has another
+// modified time than its staged base. A not-found fetch is not a conflict: there
+// is no newer version to lose. Neither is a zero time, which means that the
+// provider reports none. Other fetch errors never reach here (see conflictProbeErrors). base
 // extracts each item's staged base time.
 //
-// Strict After: on second-granular providers (e.g. Azure Key Vault) an
-// out-of-band write in the same wall-clock second compares as equal and escapes
-// detection. See docs/staging-state-transitions.md.
-func markConflictsModifiedAfterBase[V any](
+// An earlier time counts too: Secrets Manager reports the creation date of the
+// current version, which moves back when somebody rolls AWSCURRENT back. On
+// second-granular providers (e.g. Azure Key Vault) an out-of-band write in the
+// same wall-clock second compares as equal and escapes detection. See
+// docs/staging-state-transitions.md.
+func markConflictsMovedFromBase[V any](
 	items map[EntryKey]V,
 	base func(V) time.Time,
 	results conflictLastModifiedResults,
@@ -179,7 +181,7 @@ func markConflictsModifiedAfterBase[V any](
 			continue
 		}
 
-		if result.Value.After(base(item)) {
+		if !result.Value.Equal(base(item)) {
 			conflicts[key] = struct{}{}
 		}
 	}

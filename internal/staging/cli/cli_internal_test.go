@@ -117,6 +117,11 @@ func (m *cliFullMockStrategy) FetchLastModified(_ context.Context, _ string) (ti
 		return time.Time{}, m.fetchLastModifiedErr
 	}
 
+	// A zero value stands for a resource that does not exist.
+	if m.fetchLastModifiedVal.IsZero() {
+		return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("not found")}
+	}
+
 	return m.fetchLastModifiedVal, nil
 }
 func (m *cliFullMockStrategy) FetchCurrentTags(_ context.Context, _ string) (map[string]string, error) {
