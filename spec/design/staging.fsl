@@ -1,0 +1,405 @@
+// The staged changes of one resource, from staging to apply.
+//
+// The actions are the use cases of internal/usecase/staging, plus what other
+// people do to the remote. lifecycle_test.go there replays every
+// transition of this model on the real code, from staging.tsv.
+//
+// A REQ-, AC- or FB- tag names an entry of requirements/staging.fsl, and a
+// MODEL- tag a part of this model only.
+//
+// ASSUME-1: one suve process at a time. Two processes that stage and apply the
+//   same key can lose a change, which issue #535 accepts.
+// ASSUME-2: the provider reports a modified time that every value write changes.
+//   App Configuration staging reports none, so only a Create conflicts there.
+// ASSUME-3: two values and one tag key. The rules only compare values for
+//   equality, and treat each tag key alone. A provider that adds
+//   and removes tags in two calls can do only the first: outside this model.
+// ASSUME-4: nobody writes while an apply runs, and the staging store never fails.
+// ASSUME-5: an edit is staged at the moment its value was shown. A write made
+//   while an editor is open is outside this model; edit_base_test.go covers it.
+fsl 5
+spec StageLifecycle {
+  type Value = 0..1
+  enum Entry { NotStaged, Create, Update, Delete }
+  enum Tag { NoTag, SetTag, UnsetTag }
+
+  state {
+    remote: Option<Value> = none,
+    entry: Entry = NotStaged,
+    draft: Option<Value> = none,
+    tag: Tag = NoTag,
+    // The staged tag change carries a base time. One staged on a Create has none,
+    // unless the resource existed when it was staged.
+    tagBased: Bool = false,
+    // The remote exists, and its modified time is not the base time.
+    entryStale: Bool = false,
+    tagStale: Bool = false,
+    // Ghosts: the remote was written outside staging, by anybody, after this
+    // change was staged, and the user was not shown the result since.
+    entryForeign: Bool = false,
+    tagForeign: Bool = false,
+    // Ghost: the same for a tag write that did not move the modified time.
+    tagMissed: Bool = false,
+    // Ghost: an apply that was not forced wrote over such a write.
+    overwrote: Bool = false
+  }
+
+  def onRemote() = remote != none
+  // CheckEntryAndTagConflicts in internal/staging/conflict.go.
+  def conflict() = (entry == Create and onRemote()) or entryStale or tagStale
+
+  // --- staging commands -----------------------------------------------------
+
+  // SRC: internal/usecase/staging/add.go, reduceAdd
+  @requirement("MODEL-STAGE-ADD")
+  action add(v: Value) {
+    requires not onRemote()
+    requires entry == NotStaged or entry == Create
+    entry = Create
+    draft = some(v)
+  }
+
+  // SRC: internal/usecase/staging/edit.go, reduceEdit
+  @requirement("MODEL-STAGE-EDIT")
+  action edit(v: Value) {
+    requires entry != Delete
+    requires entry == Create or onRemote()
+    if entry != Create and remote == some(v) {
+      entry = NotStaged
+      draft = none
+      entryStale = false
+      entryForeign = false
+    } else {
+      if entry == NotStaged { entry = Update }
+      draft = some(v)
+    }
+  }
+
+  // SRC: internal/usecase/staging/reset.go, restore. It stages an old value like
+  // an edit, but also reads the remote of a Create.
+  @requirement("MODEL-STAGE-RESTORE")
+  action restore(v: Value) {
+    requires entry != Delete
+    requires onRemote()
+    if entry != Create and remote == some(v) {
+      entry = NotStaged
+      draft = none
+      entryStale = false
+      entryForeign = false
+    } else {
+      if entry == NotStaged { entry = Update }
+      draft = some(v)
+    }
+  }
+
+  // SRC: internal/usecase/staging/delete.go, reduceDelete
+  @requirement("MODEL-STAGE-DELETE")
+  action delete() {
+    requires onRemote() or entry == Create
+    if entry == Create {
+      entry = NotStaged
+    } else {
+      entry = Delete
+    }
+    draft = none
+    tag = NoTag
+    tagMissed = false
+    tagBased = false
+    tagStale = false
+    tagForeign = false
+  }
+
+  // SRC: internal/usecase/staging/reset.go, reduceReset
+  @requirement("MODEL-STAGE-RESET")
+  action reset() {
+    if entry == NotStaged or entry == Create {
+      tag = NoTag
+      tagMissed = false
+      tagBased = false
+      tagStale = false
+      tagForeign = false
+    }
+    entry = NotStaged
+    draft = none
+    entryStale = false
+    entryForeign = false
+  }
+
+  // SRC: internal/usecase/staging/reset.go, unstageAll
+  @requirement("MODEL-STAGE-RESET")
+  action resetAll() {
+    entry = NotStaged
+    draft = none
+    entryStale = false
+    entryForeign = false
+    tag = NoTag
+    tagMissed = false
+    tagBased = false
+    tagStale = false
+    tagForeign = false
+  }
+
+  // SRC: internal/usecase/staging/tag.go, reduceTag
+  @requirement("MODEL-STAGE-TAG")
+  action tagSet() {
+    requires entry != Delete
+    requires onRemote() or entry == Create
+    tag = SetTag
+    if onRemote() { tagBased = true }
+  }
+
+  // SRC: internal/usecase/staging/tag.go, reduceUntag. A Create has no remote
+  // tags, so there is nothing to remove later.
+  @requirement("MODEL-STAGE-UNTAG")
+  action untag() {
+    requires entry != Delete
+    requires onRemote() or entry == Create
+    if entry == Create {
+      tag = NoTag
+      tagMissed = false
+      tagBased = false
+      tagStale = false
+      tagForeign = false
+    } else {
+      tag = UnsetTag
+      tagBased = true
+    }
+  }
+
+  // SRC: internal/usecase/staging/diff.go
+  @requirement("MODEL-STAGE-DIFF")
+  action diff() {
+    let gone = not onRemote() and entry != Create
+    let same = onRemote() and entry != Delete and draft == remote
+    if gone or same {
+      entry = NotStaged
+      draft = none
+      entryStale = false
+      entryForeign = false
+    }
+    if gone {
+      tag = NoTag
+      tagMissed = false
+      tagBased = false
+      tagStale = false
+      tagForeign = false
+    } else {
+      // The user is shown the remote, so the tags of a Create accept it.
+      if same and entry == Create and tag != NoTag {
+        tagBased = true
+        tagStale = false
+        tagForeign = false
+      }
+    }
+  }
+
+  // The value change works. A Create never overwrites, an Update never creates,
+  // and a Delete of what is gone has nothing left to do.
+  def valueDone(fails: Bool) = entry != NotStaged and not fails
+    and (entry == Create => not onRemote()) and (entry == Update => onRemote())
+  // Tags are applied after values, and wait for the value of their resource.
+  def tagsDone(fails: Bool, tagFails: Bool) = tag != NoTag and not tagFails
+    and (if entry == NotStaged then onRemote() else valueDone(fails) and entry != Delete)
+  // Afterwards the remote holds the staged value: apply wrote it, or somebody else did.
+  def holdsDraft(fails: Bool) = draft != none and (valueDone(fails) or draft == remote)
+
+  // SRC: internal/usecase/staging/apply.go, apply_leftover.go. What stays staged
+  // gets a new base time if the remote holds the staged value.
+  @requirement("MODEL-STAGE-APPLY")
+  action apply(entryFails: Bool, tagFails: Bool, force: Bool) {
+    requires force or not conflict()
+    let done = valueDone(entryFails)
+    let tagged = tagsDone(entryFails, tagFails)
+    let holds = holdsDraft(entryFails)
+    if not force and ((done and (entryForeign or (entry == Create and onRemote()))) or (tagged and tagForeign)) {
+      overwrote = true
+    }
+    if done {
+      remote = draft
+      entry = NotStaged
+      draft = none
+    }
+    if done or holds {
+      entryStale = false
+      entryForeign = false
+    }
+    if tagged {
+      tag = NoTag
+      tagMissed = false
+    }
+    if tagged or (holds and tag != NoTag) {
+      tagBased = not tagged
+      tagStale = false
+      tagForeign = false
+    }
+  }
+
+  // --- writes that skip staging ---------------------------------------------
+  // They neither read nor change what is staged, so a staged change sees them
+  // as it sees a write by somebody else.
+
+  // SRC: internal/usecase/param/create.go, internal/usecase/secret/create.go
+  @requirement("REQ-DIRECT-001", "only an absent resource is created")
+  action directCreate(v: Value) {
+    requires not onRemote()
+    remote = some(v)
+    entryStale = entry == Update or entry == Delete
+    entryForeign = entry == Update or entry == Delete
+    tagStale = tagBased
+    tagForeign = tag != NoTag
+  }
+
+  // SRC: internal/usecase/param/update.go, internal/usecase/secret/update.go
+  @requirement("REQ-DIRECT-001", "only an existing resource is updated")
+  action directUpdate(v: Value) {
+    requires onRemote()
+    remote = some(v)
+    entryStale = entry == Update or entry == Delete
+    entryForeign = entry == Update or entry == Delete
+    tagStale = tagBased
+    tagForeign = tag != NoTag
+  }
+
+  // SRC: internal/usecase/param/delete.go, internal/usecase/secret/delete.go.
+  // The provider, not suve, refuses to delete what does not exist.
+  @requirement("REQ-DIRECT-001", "only an existing resource is deleted")
+  action directDelete() {
+    requires onRemote()
+    remote = none
+    entryStale = false
+    entryForeign = false
+    tagStale = false
+    tagForeign = false
+  }
+
+  // SRC: internal/usecase/tagging/tagging.go. touches: the tag write moves the
+  // modified time.
+  @requirement("REQ-DIRECT-001", "only an existing resource is tagged")
+  action directTag(touches: Bool) {
+    requires onRemote()
+    if touches {
+      entryStale = entry == Update or entry == Delete
+      entryForeign = entry == Update or entry == Delete
+      tagStale = tagBased
+      tagForeign = tag != NoTag
+    } else {
+      tagMissed = tag != NoTag
+    }
+  }
+
+  // --- other people ---------------------------------------------------------
+
+  @requirement("MODEL-STAGE-FOREIGN")
+  action foreignWrite(v: Value) {
+    remote = some(v)
+    entryStale = entry == Update or entry == Delete
+    entryForeign = entry == Update or entry == Delete
+    tagStale = tagBased
+    tagForeign = tag != NoTag
+  }
+
+  @requirement("MODEL-STAGE-FOREIGN")
+  action foreignDelete() {
+    requires onRemote()
+    remote = none
+    entryStale = false
+    entryForeign = false
+    tagStale = false
+    tagForeign = false
+  }
+
+  @requirement("MODEL-STAGE-FOREIGN")
+  action foreignTag(touches: Bool) {
+    requires onRemote()
+    if touches {
+      entryStale = entry == Update or entry == Delete
+      entryForeign = entry == Update or entry == Delete
+      tagStale = tagBased
+      tagForeign = tag != NoTag
+    } else {
+      tagMissed = tag != NoTag
+    }
+  }
+
+  // --- claims ---------------------------------------------------------------
+
+  // A tag change of a resource that is about to go would fail on every apply.
+  @requirement("REQ-STAGE-003", "a staged delete carries no tags")
+  invariant DeleteCarriesNoTags { entry == Delete => tag == NoTag }
+  @requirement("MODEL-STAGE-DRAFT", "only a Create or an Update holds a value")
+  invariant DraftIffValueStaged { (draft != none) == (entry == Create or entry == Update) }
+
+  // The conflict check refuses exactly the writes that the user has not seen: it
+  // misses none, and suve's own writes never count.
+  @requirement("REQ-STAGE-004", "a later write by somebody else blocks apply")
+  invariant UnseenWriteConflicts { (entryForeign or tagForeign) => conflict() }
+  @requirement("AC-STAGE-004", "apply can be run again after the tags failed")
+  invariant OnlyUnseenWritesConflict {
+    (entryStale => entryForeign) and (tagStale => tagForeign)
+  }
+  // Tags without a base time are never checked, so only a Create, which has a
+  // check of its own, can carry them.
+  @requirement("FB-STAGE-006", "leftover tags do not ignore a later write")
+  invariant UnbasedTagsNeedCreate { (tag != NoTag and not tagBased) => entry == Create }
+
+  @requirement("REQ-STAGE-004", "a later write by somebody else blocks apply")
+  invariant ApplyOverwritesNothing { not overwrote }
+
+  // Nothing is staged that apply could only fail on.
+  @requirement("REQ-STAGE-001", "only an absent resource is added")
+  trans CreateNeedsAbsent {
+    (entry == Create and old(entry) != Create) => old(remote) == none
+  }
+  @requirement("REQ-STAGE-002", "only an existing resource is changed")
+  trans ChangeNeedsPresent {
+    ((entry == Update or entry == Delete) and old(entry) == NotStaged) => old(remote) != none
+  }
+  @requirement("REQ-STAGE-002", "only an existing or planned resource is tagged")
+  trans TagNeedsTarget {
+    (tag != NoTag and old(tag) == NoTag) => (old(remote) != none or old(entry) == Create)
+  }
+  // Dropping a Create drops its tags, since the resource never came to be.
+  @requirement("AC-STAGE-003", "dropping a staged create drops its tags")
+  trans DroppedCreateDropsTags {
+    (old(entry) == Create and entry == NotStaged and remote == none) => tag == NoTag
+  }
+  // A Create has no remote tags, so an untag only takes back a staged tag.
+  @requirement("MODEL-STAGE-UNTAG", "a Create has no remote tags to remove")
+  trans CreateStagesNoUntag {
+    (entry == Create and tag == UnsetTag) => (old(tag) == UnsetTag)
+  }
+  // A staged value that equals the remote one is no change.
+  @requirement("AC-STAGE-002", "a value equal to the remote one is no change")
+  trans UpdateIsAChange {
+    (entry == Update and (old(entry) != Update or old(draft) != draft)) => draft != remote
+  }
+  // Only the owner of the change, or a remote that is gone, takes it back.
+  @requirement("REQ-STAGE-003", "a staged delete is reset first")
+  trans DeleteIsNotEdited {
+    old(entry) == Delete => (entry == Delete or entry == NotStaged)
+  }
+
+  // A base time belongs to a staged change, so an unstaged one never conflicts.
+  @requirement("MODEL-STAGE-BASE", "a base time belongs to a staged change")
+  invariant StaleNeedsStaged {
+    (entryStale => (entry == Update or entry == Delete)) and (tagStale => tagBased)
+    and (tagBased => tag != NoTag)
+  }
+
+  // Staging never touches the remote before apply, and a direct write never
+  // touches what is staged.
+  @requirement("REQ-DIRECT-002", "a direct write keeps what is staged")
+  trans RemoteOrStagedChanges {
+    old(remote) != remote => (old(entry) == entry and old(draft) == draft and old(tag) == tag)
+      or (old(entry) != NotStaged and entry == NotStaged)
+  }
+
+  // No modified time tells of these. It is a limit of the providers, not a fault.
+  @requirement("AC-DIRECT-003", "a tag write that the provider does not report")
+  reachable LimitMissedTagWrite { tagMissed and tagBased and not conflict() }
+
+  @requirement("AC-STAGE-001", "a new resource can carry tags")
+  reachable CreateWithTags { entry == Create and tag == SetTag }
+  @requirement("REQ-STAGE-004", "a later write by somebody else blocks apply")
+  reachable StaleDelete { entry == Delete and entryStale }
+}

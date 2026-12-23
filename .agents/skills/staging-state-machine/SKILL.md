@@ -27,6 +27,7 @@ it.
 | Why deleting a `Create`-staged resource also drops its tag changes | Special Behaviors → Tag Cascade on Create Delete |
 | What existence checks gate add/delete/tag | Special Behaviors → Resource Existence Checks |
 | How tag additions/removals are tracked and reconciled | Tag State Machine (states, tracking, transition rules, delete-staged restriction) |
+| Which state follows from any state and action, and what must never happen | `spec/` (formal specification; see `design/implementation.md`), not the doc |
 | How out-of-band writes are detected at apply time | Conflict Detection (including the Azure Key Vault second-granular timestamp note) |
 
 ## Implementation map
