@@ -22,19 +22,29 @@ type UnstageOutput struct {
 }
 
 // Execute drops the staged value change and the staged tag changes of key. It is
-// not an error when nothing is staged.
+// not an error when nothing is staged. Both go in one write, so a failure leaves
+// the item as it was.
 func (u *UnstageUseCase) Execute(ctx context.Context, key staging.EntryKey) (*UnstageOutput, error) {
-	entryErr := u.Store.UnstageEntry(ctx, u.Service, key)
+	_, entryErr := u.Store.GetEntry(ctx, u.Service, key)
 	if entryErr != nil && !errors.Is(entryErr, staging.ErrNotStaged) {
 		return nil, entryErr
 	}
 
-	tagErr := u.Store.UnstageTag(ctx, u.Service, key)
+	_, tagErr := u.Store.GetTag(ctx, u.Service, key)
 	if tagErr != nil && !errors.Is(tagErr, staging.ErrNotStaged) {
 		return nil, tagErr
 	}
 
-	return &UnstageOutput{Entry: entryErr == nil, Tags: tagErr == nil}, nil
+	output := &UnstageOutput{Entry: entryErr == nil, Tags: tagErr == nil}
+	if !output.Entry && !output.Tags {
+		return output, nil
+	}
+
+	if err := u.Store.ReplaceItem(ctx, u.Service, key, nil); err != nil {
+		return nil, err
+	}
+
+	return output, nil
 }
 
 // CancelAddTag takes back the staged addition of one tag.
