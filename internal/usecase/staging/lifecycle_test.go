@@ -514,6 +514,8 @@ func (w *lifecycleWorld) doStage(ctx context.Context, name, value string) error 
 		_, err = reset.Execute(ctx, usecase.ResetInput{Spec: lifecycleName})
 	case "restore":
 		_, err = reset.Execute(ctx, usecase.ResetInput{Spec: lifecycleName + lifecycleVersion + value})
+	case "cancelTag":
+		err = w.cancelTag(ctx, key)
 	case "resetAll":
 		_, err = reset.Execute(ctx, usecase.ResetInput{All: true})
 	case "tagSet":
@@ -527,6 +529,18 @@ func (w *lifecycleWorld) doStage(ctx context.Context, name, value string) error 
 	}
 
 	return err
+}
+
+// cancelTag takes back the staged change of the one tag, as the GUI and TUI do.
+func (w *lifecycleWorld) cancelTag(ctx context.Context, key staging.EntryKey) error {
+	unstage := &usecase.UnstageUseCase{Service: w.service, Store: w.store}
+
+	staged, err := w.store.GetTag(ctx, w.service, key)
+	if err == nil && staged.Remove.Contains(lifecycleTag) {
+		return unstage.CancelRemoveTag(ctx, key, lifecycleTag)
+	}
+
+	return unstage.CancelAddTag(ctx, key, lifecycleTag)
 }
 
 // doDirect runs a command that skips staging.

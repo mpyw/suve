@@ -301,7 +301,7 @@ func TestStagingService_Unstage(t *testing.T) {
 	})
 }
 
-// TestStagingService_CancelTags covers CancelAddTag / CancelRemoveTag / editStagedTag,
+// TestStagingService_CancelTags covers CancelAddTag / CancelRemoveTag,
 // including the drop-to-empty branch that unstages the tag entry entirely and the
 // error surfaced when nothing is staged for the key.
 //

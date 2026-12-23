@@ -130,6 +130,61 @@ func TestResetUseCase_Execute_UnstageTagOnly(t *testing.T) {
 	assert.ErrorIs(t, err, staging.ErrNotStaged)
 }
 
+// An entry with an operation that suve does not know can always be dropped.
+func TestResetUseCase_Execute_UnstageUnknownOperation(t *testing.T) {
+	t.Parallel()
+
+	store := testutil.NewMockStore()
+	key := staging.EntryKey{Name: "/app/config"}
+	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceParam, key, staging.Entry{Operation: "replace"}))
+
+	uc := &ResetUseCase{Parser: doublesNewMockParser(), Store: store}
+
+	output, err := uc.Execute(t.Context(), ResetInput{Spec: "/app/config"})
+	require.NoError(t, err)
+	assert.Equal(t, ResetResultUnstaged, output.Type)
+
+	_, err = store.GetEntry(t.Context(), staging.ServiceParam, key)
+	require.ErrorIs(t, err, staging.ErrNotStaged)
+}
+
+// TestResetUseCase_Execute_UnstageUpdate_DiscardsTags guards #1148: the reset said
+// "Unstaged" and kept the tag change, which the next apply wrote.
+func TestResetUseCase_Execute_UnstageUpdate_DiscardsTags(t *testing.T) {
+	t.Parallel()
+
+	for _, operation := range []staging.Operation{staging.OperationUpdate, staging.OperationDelete} {
+		t.Run(string(operation), func(t *testing.T) {
+			t.Parallel()
+
+			store := testutil.NewMockStore()
+			key := staging.EntryKey{Name: "/app/config"}
+			entry := staging.Entry{Operation: operation, StagedAt: time.Now()}
+
+			if operation == staging.OperationUpdate {
+				entry.Value = new("value")
+			}
+
+			require.NoError(t, store.StageEntry(t.Context(), staging.ServiceParam, key, entry))
+			require.NoError(t, store.StageTag(t.Context(), staging.ServiceParam, key, staging.TagEntry{
+				Add:      map[string]string{"env": "prod"},
+				StagedAt: time.Now(),
+			}))
+
+			uc := &ResetUseCase{Parser: doublesNewMockParser(), Store: store}
+
+			output, err := uc.Execute(t.Context(), ResetInput{Spec: "/app/config"})
+			require.NoError(t, err)
+			assert.Equal(t, ResetResultUnstaged, output.Type)
+
+			_, err = store.GetEntry(t.Context(), staging.ServiceParam, key)
+			require.ErrorIs(t, err, staging.ErrNotStaged)
+			_, err = store.GetTag(t.Context(), staging.ServiceParam, key)
+			require.ErrorIs(t, err, staging.ErrNotStaged)
+		})
+	}
+}
+
 func TestResetUseCase_Execute_UnstageCreate_DiscardsTags(t *testing.T) {
 	t.Parallel()
 
@@ -365,11 +420,11 @@ func TestResetUseCase_Execute_UnstageAllError(t *testing.T) {
 	assert.Contains(t, err.Error(), "unstage all error")
 }
 
-func TestResetUseCase_Execute_GetError(t *testing.T) {
+func TestResetUseCase_Execute_UnstageTagError(t *testing.T) {
 	t.Parallel()
 
 	store := testutil.NewMockStore()
-	store.GetEntryErr = errors.New("get error")
+	store.UnstageTagErr = errors.New("unstage tag error")
 
 	uc := &ResetUseCase{
 		Parser: doublesNewMockParser(),
@@ -378,7 +433,7 @@ func TestResetUseCase_Execute_GetError(t *testing.T) {
 
 	_, err := uc.Execute(t.Context(), ResetInput{Spec: "/app/config"})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "get error")
+	assert.Contains(t, err.Error(), "unstage tag error")
 }
 
 func TestResetUseCase_Execute_UnstageError(t *testing.T) {

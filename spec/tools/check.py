@@ -25,7 +25,7 @@ DEPTH = "40"
 # Variables that only the spec has. The table leaves them out.
 GHOSTS = {"entryForeign", "tagForeign", "tagMissed", "overwrote"}
 # Events of the requirements that no rule restricts, on purpose.
-UNRESTRICTED = {"reset", "drop", "write"}
+UNRESTRICTED = {"reset", "cancel", "drop", "write"}
 
 
 def fslc(*args):

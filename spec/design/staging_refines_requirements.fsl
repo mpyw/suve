@@ -23,6 +23,7 @@ refinement StageLifecycleRefinesRequirements {
   action restore(v) -> restore(0, entry != Create and remote == some(v))
   action delete() -> delete(0)
   action reset() -> reset(0)
+  action cancelTag() -> cancel(0)
   action resetAll() -> drop(0)
   action tagSet() -> tag(0, true)
   action untag() -> tag(0, entry != Create)

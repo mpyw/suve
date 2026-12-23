@@ -6,6 +6,7 @@
 package internal
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -138,6 +139,56 @@ func TestSDKFreeProviderVocabulary(t *testing.T) {
 					t.Errorf("%s imports %q: this package must stay SDK-free", path, importPath)
 				}
 			}
+		}
+	}
+}
+
+// TestFrontendsDoNotWriteStagingStore enforces that the CLI, GUI and TUI change
+// staged items only through the use cases. The formal specification covers those,
+// and a frontend that writes on its own can behave differently from the others.
+func TestFrontendsDoNotWriteStagingStore(t *testing.T) {
+	t.Parallel()
+
+	writes := []string{"StageEntry", "StageTag", "UnstageEntry", "UnstageTag", "UnstageAll", "WriteState"}
+	fset := token.NewFileSet()
+
+	for _, root := range []string{"cli", "gui", "staging/cli", "tui"} {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+
+			if d.IsDir() && d.Name() == "node_modules" {
+				return filepath.SkipDir
+			}
+
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+
+			file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+
+			for _, imp := range file.Imports {
+				if imp.Path.Value == `"github.com/mpyw/suve/internal/staging/transition"` {
+					t.Errorf("%s imports the staging state machine: change staged items through internal/usecase/staging", path)
+				}
+			}
+
+			ast.Inspect(file, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains(writes, sel.Sel.Name) {
+					t.Errorf("%s calls %s: change staged items through internal/usecase/staging", fset.Position(sel.Pos()), sel.Sel.Name)
+				}
+
+				return true
+			})
+
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walking %q: %v", root, err)
 		}
 	}
 }

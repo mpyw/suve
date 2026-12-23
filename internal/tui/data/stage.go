@@ -6,7 +6,6 @@ package data
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
@@ -424,58 +423,41 @@ func (s *stagingService) Reset(ctx context.Context) (StagingResetResult, error) 
 }
 
 func (s *stagingService) Unstage(ctx context.Context, key StagedKey) error {
-	res, err := s.resolve(ctx)
+	uc, err := s.unstageUseCase(ctx)
 	if err != nil {
 		return err
 	}
 
-	entryKey := staging.EntryKey{Name: key.Name, Namespace: key.Namespace}
+	_, err = uc.Execute(ctx, staging.EntryKey{Name: key.Name, Namespace: key.Namespace})
 
-	if err := res.Store.UnstageEntry(ctx, s.service, entryKey); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-		return err
-	}
-
-	if err := res.Store.UnstageTag(ctx, s.service, entryKey); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-		return err
-	}
-
-	return nil
+	return err
 }
 
 func (s *stagingService) CancelAddTag(ctx context.Context, key StagedKey, tagKey string) error {
-	return s.editStagedTag(ctx, key, func(tag *staging.TagEntry) {
-		delete(tag.Add, tagKey)
-	})
+	uc, err := s.unstageUseCase(ctx)
+	if err != nil {
+		return err
+	}
+
+	return uc.CancelAddTag(ctx, staging.EntryKey{Name: key.Name, Namespace: key.Namespace}, tagKey)
 }
 
 func (s *stagingService) CancelRemoveTag(ctx context.Context, key StagedKey, tagKey string) error {
-	return s.editStagedTag(ctx, key, func(tag *staging.TagEntry) {
-		tag.Remove.Remove(tagKey)
-	})
+	uc, err := s.unstageUseCase(ctx)
+	if err != nil {
+		return err
+	}
+
+	return uc.CancelRemoveTag(ctx, staging.EntryKey{Name: key.Name, Namespace: key.Namespace}, tagKey)
 }
 
-// editStagedTag loads a staged tag entry, applies edit, then re-stages it (or
-// unstages it when nothing is left) — mirroring the GUI's cancel handlers.
-func (s *stagingService) editStagedTag(ctx context.Context, key StagedKey, edit func(*staging.TagEntry)) error {
+func (s *stagingService) unstageUseCase(ctx context.Context) (*stagingusecase.UnstageUseCase, error) {
 	res, err := s.resolve(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	entryKey := staging.EntryKey{Name: key.Name, Namespace: key.Namespace}
-
-	tag, err := res.Store.GetTag(ctx, s.service, entryKey)
-	if err != nil {
-		return err
-	}
-
-	edit(tag)
-
-	if len(tag.Add) == 0 && tag.Remove.Len() == 0 {
-		return res.Store.UnstageTag(ctx, s.service, entryKey)
-	}
-
-	return res.Store.StageTag(ctx, s.service, entryKey, *tag)
+	return &stagingusecase.UnstageUseCase{Service: s.service, Store: res.Store}, nil
 }
 
 // mapToStagedTags renders a tag map as a slice of neutral Tags sorted by key, so the

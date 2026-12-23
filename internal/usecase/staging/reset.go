@@ -69,7 +69,7 @@ func (u *ResetUseCase) Execute(ctx context.Context, input ResetInput) (*ResetOut
 		return u.restore(ctx, input.Spec, name, input.Namespace)
 	}
 
-	return u.unstage(ctx, name, input.Namespace, serviceName, itemName)
+	return u.unstage(ctx, name, input.Namespace)
 }
 
 func (u *ResetUseCase) unstageAll(ctx context.Context, serviceName, itemName string) (*ResetOutput, error) {
@@ -108,54 +108,24 @@ func (u *ResetUseCase) unstageAll(ctx context.Context, serviceName, itemName str
 	}, nil
 }
 
-func (u *ResetUseCase) unstage(ctx context.Context, name, namespace, _, _ string) (*ResetOutput, error) {
-	service := u.Parser.Service()
-	key := staging.EntryKey{Name: name, Namespace: namespace}
+func (u *ResetUseCase) unstage(ctx context.Context, name, namespace string) (*ResetOutput, error) {
+	unstage := &UnstageUseCase{Service: u.Parser.Service(), Store: u.Store}
 
-	// Load current state (nil CurrentValue since we don't care about remote state for reset)
-	entryState, err := transition.LoadEntryState(ctx, u.Store, service, key, nil)
+	staged, err := unstage.Execute(ctx, staging.EntryKey{Name: name, Namespace: namespace})
 	if err != nil {
 		return nil, err
 	}
 
-	// Check if already not staged
-	if _, isNotStaged := entryState.StagedState.(transition.EntryStagedStateNotStaged); isNotStaged {
-		// The entry value is not staged, but a tag-only change may still be
-		// staged. Named reset must cancel it too; otherwise the CLI misreports
-		// "not staged" while the TagEntry survives and is applied on the next
-		// apply.
-		tagEntry, err := u.Store.GetTag(ctx, service, key)
-		if err != nil && !errors.Is(err, staging.ErrNotStaged) {
-			return nil, err
-		}
+	result := &ResetOutput{Type: ResetResultNotStaged, Name: name}
 
-		if tagEntry == nil {
-			return &ResetOutput{
-				Type: ResetResultNotStaged,
-				Name: name,
-			}, nil
-		}
-
-		if err := u.Store.UnstageTag(ctx, service, key); err != nil {
-			return nil, err
-		}
-
-		return &ResetOutput{
-			Type: ResetResultUnstagedTag,
-			Name: name,
-		}, nil
+	switch {
+	case staged.Entry:
+		result.Type = ResetResultUnstaged
+	case staged.Tags:
+		result.Type = ResetResultUnstagedTag
 	}
 
-	// Execute the reset transition
-	executor := transition.NewExecutor(u.Store)
-	if _, err := executor.ExecuteEntry(ctx, service, key, entryState, transition.EntryActionReset{}, nil); err != nil {
-		return nil, err
-	}
-
-	return &ResetOutput{
-		Type: ResetResultUnstaged,
-		Name: name,
-	}, nil
+	return result, nil
 }
 
 func (u *ResetUseCase) restore(ctx context.Context, spec, name, namespace string) (*ResetOutput, error) {

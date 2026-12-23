@@ -276,37 +276,6 @@ func TestExecuteEntry_DeleteCreate_NoTags(t *testing.T) {
 	assert.ErrorIs(t, err, staging.ErrNotStaged)
 }
 
-func TestExecuteEntry_Reset(t *testing.T) {
-	t.Parallel()
-
-	store := testutil.NewMockStore()
-
-	// Pre-stage an entry
-	require.NoError(t, store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, staging.Entry{
-		Operation: staging.OperationUpdate,
-		Value:     new("updated"),
-		StagedAt:  time.Now(),
-	}))
-
-	executor := NewExecutor(store)
-
-	state := EntryState{
-		CurrentValue: new(executorTestCurrentValue),
-		StagedState:  EntryStagedStateUpdate{DraftValue: "updated"},
-	}
-
-	result, err := executor.ExecuteEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, state, EntryActionReset{}, nil)
-	require.NoError(t, err)
-
-	// Check result
-	_, isNotStaged := result.NewState.StagedState.(EntryStagedStateNotStaged)
-	assert.True(t, isNotStaged)
-
-	// Check unstaged
-	_, err = store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config", Namespace: ""})
-	assert.ErrorIs(t, err, staging.ErrNotStaged)
-}
-
 func TestExecuteEntry_Error(t *testing.T) {
 	t.Parallel()
 
@@ -325,25 +294,6 @@ func TestExecuteEntry_Error(t *testing.T) {
 	)
 	require.ErrorIs(t, err, ErrCannotEditDelete)
 	assert.Equal(t, ErrCannotEditDelete, result.Error)
-}
-
-func TestExecuteEntry_ResetNotStaged(t *testing.T) {
-	t.Parallel()
-
-	store := testutil.NewMockStore()
-	executor := NewExecutor(store)
-
-	state := EntryState{
-		CurrentValue: nil,
-		StagedState:  EntryStagedStateNotStaged{},
-	}
-
-	// Reset on NotStaged should succeed (no-op)
-	result, err := executor.ExecuteEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, state, EntryActionReset{}, nil)
-	require.NoError(t, err)
-
-	_, isNotStaged := result.NewState.StagedState.(EntryStagedStateNotStaged)
-	assert.True(t, isNotStaged)
 }
 
 func TestExecuteTag_Add(t *testing.T) {

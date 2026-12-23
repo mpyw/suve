@@ -51,8 +51,6 @@ func ReduceEntry(state EntryState, action EntryAction) EntryTransitionResult {
 		result = reduceEdit(state, a)
 	case EntryActionDelete:
 		result = reduceDelete(state)
-	case EntryActionReset:
-		result = reduceReset(state)
 	}
 
 	return result
@@ -190,21 +188,6 @@ func reduceDelete(state EntryState) EntryTransitionResult {
 	}
 
 	return EntryTransitionResult{NewState: state, DiscardTags: discardTags}
-}
-
-// reduceReset handles the RESET action.
-//
-// Transition rules:
-//   - Create → NotStaged  (unstage entry, also unstage tags - resource was never created)
-//   - Any    → NotStaged  (unstage entry only, tags preserved)
-func reduceReset(state EntryState) EntryTransitionResult {
-	// Discard tags when resetting a staged CREATE: the resource never existed, so
-	// any staged tag change would orphan and wedge apply.
-	_, isCreate := state.StagedState.(EntryStagedStateCreate)
-
-	state.StagedState = EntryStagedStateNotStaged{}
-
-	return EntryTransitionResult{NewState: state, DiscardTags: isCreate}
 }
 
 // reduceTag handles the TAG action.
