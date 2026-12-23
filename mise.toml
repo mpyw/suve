@@ -30,7 +30,7 @@ nfpm = "2.41.1"
 # Checks the formal specification in spec/; run via the `spec` task. Its release
 # has no build for macOS on Intel. The fsl skills in .agents/skills are vendored
 # from the same version.
-"gitlab:fsl-lang/fsl" = { version = "5.5.0", asset_pattern = "fslc-{{os()}}-{{arch()}}", bin = "fslc", os = ["linux", "windows", "macos/arm64"] }
+"gitlab:fsl-lang/fsl" = { version = "5.5.0", asset_pattern = "fslc-{{os()}}-{{arch()}}{% if os() == 'windows' %}.exe{% endif %}", bin = "fslc", os = ["linux", "windows", "macos/arm64"] }
 
 # =============================================================================
 # Tasks (run with `mise run <task>`, or `mise <task>` — no name collides with a

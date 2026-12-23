@@ -96,7 +96,7 @@ func (v lifecycleVariant) covers(state map[string]string, action string) bool {
 		return false // App Configuration has no versions
 	case name == "apply" && v.byName && state["entry"] == "NotStaged" && state["tag"] == "NoTag":
 		return false
-	case name == "apply" && v.untimed && state["entry"] != "Create":
+	case name == "apply" && v.untimed && state["entry"] != "Create" && !strings.Contains(action, "force=1"):
 		return state["entryStale"] == "0" && state["tagStale"] == "0"
 	default:
 		return true
@@ -615,6 +615,9 @@ func (w *lifecycleWorld) observe(t *testing.T) map[string]string {
 	}
 
 	if hasEntry {
+		// Without a base, a later write by somebody else would go unnoticed.
+		require.Equal(t, entry.Operation != staging.OperationCreate && !w.untimed, entry.BaseModifiedAt != nil, "base time")
+
 		got["entry"] = map[staging.Operation]string{
 			staging.OperationCreate: "Create", staging.OperationUpdate: "Update", staging.OperationDelete: "Delete",
 		}[entry.Operation]

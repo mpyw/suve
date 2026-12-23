@@ -119,6 +119,8 @@ requirements StagedChanges {
     never User tags Item when change == Deleting
     DeleteHasNoTags: always Item in Known has (change != Deleting or not tagged)
   }
+  // App Configuration staging reports no modified time, so there the rule holds only
+  // for a Create.
   rule REQ-STAGE-004 "Apply never overwrites what was written outside staging after the change was staged" {
     never User applies Item when (valueTouched or tagsTouched) and not input forced
     never User applies Item when change == Creating and onRemote and not input forced

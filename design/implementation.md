@@ -95,11 +95,11 @@ The `declscope-authoring` and `declscope-adoption` skills are vendored from the 
 Each step is checked against the one before it:
 
 1. `mise spec` proves the requirements and the design, and that the design allows nothing that the requirements forbid. It also fails when the table is not current. It is a CI job of its own.
-2. `TestLifecycle_MatchesSpec` in `internal/usecase/staging` replays every row of the table on the real use cases, for the staging strategy of each service and every way to apply. It is part of `mise test` and does not need `fslc`.
+2. `TestLifecycle_MatchesSpec` in `internal/usecase/staging` replays every row of the table on the real use cases, for the staging strategy of each service. AWS parameters are also applied by name and through the all-service apply. App Configuration skips what it does not have: versions, and conflicts of an existing setting. It is part of `mise test` and does not need `fslc`.
 
 To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new action also needs a case in `lifecycle_test.go`.
 
-The specification covers one resource with two values and one tag key, and leaves out what the `ASSUME-` lines at the top of the design name. Several keys, import and export, attributes such as the value type, and store failures have ordinary tests only. The second step compares one direction: a design that refuses too much would still pass, which the examples in the requirements and `OnlyUnseenWritesConflict` guard against.
+The specification covers one resource with two values and one tag key, and leaves out what the `ASSUME-` lines at the top of the design name. Several keys, import and export, attributes such as the value type, and store failures have ordinary tests only. The proof that the design keeps the requirements works in one direction: a design that refuses too much passes it. The replay then fails, unless the code refuses the same. Review the change of the table for that.
 
 The `fsl`, `fsl-verify`, `fsl-requirements`, `fsl-design` and `fsl-from-code` skills are vendored unchanged from the FSL release that `mise.toml` pins (Apache-2.0). Replace them on each bump. They link to other FSL skills that are not vendored.
 
