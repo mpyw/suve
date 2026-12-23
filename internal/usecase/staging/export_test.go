@@ -273,9 +273,8 @@ func TestExportUseCase_Execute_Errors(t *testing.T) {
 		writer := &exportRecordingWriter{}
 		usecase := &ExportUseCase{Working: working, Target: writer}
 
-		// The export write succeeds; only the working-area clear fails. Clearing
-		// now unstages each exported key individually, so inject the failure there.
-		working.UnstageEntryErr = errors.New("clear error")
+		// The export write succeeds; only the working-area clear fails.
+		working.WriteStateErr = errors.New("clear error")
 
 		output, err := usecase.Execute(t.Context(), ExportInput{})
 		require.NotNil(t, output)
@@ -376,36 +375,24 @@ func TestExportUseCase_Execute_EveryService(t *testing.T) {
 	}
 }
 
-// TestExportUseCase_Execute_TagClearError checks that an exported tag change which
-// stays in the working area is reported, and that one already gone is not.
-func TestExportUseCase_Execute_TagClearError(t *testing.T) {
+// TestExportUseCase_Execute_ClearErrorKeepsBoth guards #1172: when clearing fails, the
+// value stays staged beside its tags, so exporting again does not lose it.
+func TestExportUseCase_Execute_ClearErrorKeepsBoth(t *testing.T) {
 	t.Parallel()
 
-	for name, tt := range map[string]struct {
-		err      error
-		reported bool
-	}{
-		"failure":      {err: errors.New("disk full"), reported: true},
-		"already gone": {err: staging.ErrNotStaged},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	working := testutil.NewMockStore()
+	doublesStageEntry(t, working, staging.ServiceParam, "item", "v")
+	working.AddTag(staging.ServiceParam, staging.EntryKey{Name: "item"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
 
-			working := testutil.NewMockStore()
-			working.AddTag(staging.ServiceParam, staging.EntryKey{Name: "item"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
-			working.UnstageTagErr = tt.err
+	// Whichever write clears the tags fails.
+	working.UnstageTagErr = errors.New("disk full")
+	working.WriteStateErr = working.UnstageTagErr
 
-			_, err := (&ExportUseCase{Working: working, Target: &exportRecordingWriter{}}).Execute(t.Context(), ExportInput{})
-			if !tt.reported {
-				require.NoError(t, err)
+	_, err := (&ExportUseCase{Working: working, Target: &exportRecordingWriter{}}).Execute(t.Context(), ExportInput{})
+	require.ErrorIs(t, err, working.UnstageTagErr)
 
-				return
-			}
-
-			var exportErr *ExportError
-			require.ErrorAs(t, err, &exportErr)
-			assert.True(t, exportErr.NonFatal)
-			require.ErrorIs(t, err, tt.err)
-		})
-	}
+	state, err := working.Drain(t.Context(), "", true)
+	require.NoError(t, err)
+	assert.Equal(t, 1, state.EntryCount())
+	assert.Equal(t, 1, state.TagCount())
 }

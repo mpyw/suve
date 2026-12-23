@@ -988,4 +988,8 @@ func TestDiffUseCase_Execute_TagBaseError(t *testing.T) {
 
 	_, err := (&DiffUseCase{Strategy: strategy, Store: store}).Execute(t.Context(), DiffInput{})
 	require.ErrorIs(t, err, store.StageTagErr)
+
+	// The entry stays, so the next diff gives the tags their base (#1172).
+	_, err = store.GetEntry(t.Context(), staging.ServiceParam, key)
+	require.NoError(t, err)
 }

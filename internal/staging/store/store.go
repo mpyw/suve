@@ -36,13 +36,11 @@ type FileStore interface {
 }
 
 // WorkingStore is the working-area surface the export and import use cases rely
-// on: a bulk Drain for the export snapshot, per-key writes to clear exactly the
-// exported keys (each re-read under its own lock), and the atomic Update
-// read-modify-write used to reconcile an import without clobbering a concurrent
-// stage.
+// on: a bulk Drain for the export snapshot, and the atomic Update read-modify-write
+// that clears exactly the exported keys, or reconciles an import, without clobbering
+// a concurrent stage.
 type WorkingStore interface {
 	drainer
-	writeOperator
 	updater
 }
 

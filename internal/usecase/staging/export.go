@@ -74,26 +74,24 @@ func (u *ExportUseCase) Execute(ctx context.Context, input ExportInput) (*Export
 		output.TagCount += t.state.TagCount()
 	}
 
-	// Clear the exported working area unless --keep is specified. Each exported
-	// key is unstaged individually rather than rewriting the whole state from the
-	// stale snapshot: UnstageEntry/UnstageTag re-read the working state fresh
-	// under their own lock, so a concurrent stage of a *different* (unexported)
-	// key landing during the slow envelope write survives instead of being
-	// silently clobbered. The export has already succeeded, so a failure here is
-	// non-fatal; ErrNotStaged is ignored because the key we meant to clear is
-	// already gone.
+	// Clear the exported working area unless --keep is specified: one write for each
+	// service, so a failure never leaves half of an item staged. Update re-reads the
+	// state under the lock, so another key staged during the slow envelope write
+	// survives. The export has already succeeded, so a failure here is non-fatal.
 	if !input.Keep {
 		for _, t := range targets {
-			for key := range t.state.Entries[t.service] {
-				if err := u.Working.UnstageEntry(ctx, t.service, key); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-					return output, &ExportError{Op: exportOpClear, Err: err, NonFatal: true}
+			if err := u.Working.Update(ctx, t.service, func(working *staging.State) error {
+				for key := range t.state.Entries[t.service] {
+					delete(working.Entries[t.service], key)
 				}
-			}
 
-			for key := range t.state.Tags[t.service] {
-				if err := u.Working.UnstageTag(ctx, t.service, key); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-					return output, &ExportError{Op: exportOpClear, Err: err, NonFatal: true}
+				for key := range t.state.Tags[t.service] {
+					delete(working.Tags[t.service], key)
 				}
+
+				return nil
+			}); err != nil {
+				return output, &ExportError{Op: exportOpClear, Err: err, NonFatal: true}
 			}
 		}
 	}

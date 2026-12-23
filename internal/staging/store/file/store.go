@@ -876,6 +876,11 @@ var updateMidHook func()
 func (s *Store) Update(_ context.Context, service staging.Service, fn func(*staging.State) error) error {
 	defer s.lock()()
 
+	// A single file holds every service, and writing back one would drop the other.
+	if !s.isSplit() {
+		service = ""
+	}
+
 	state, err := s.drainLocked(service, true)
 	if err != nil {
 		return err
