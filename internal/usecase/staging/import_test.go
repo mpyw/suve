@@ -501,6 +501,51 @@ func TestImportUseCase_Execute_Errors(t *testing.T) {
 	})
 }
 
+// TestImportUseCase_Execute_RejectsUnstageableEntries guards #1152: apply would
+// skip an update without a value and report a success.
+func TestImportUseCase_Execute_RejectsUnstageableEntries(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		entry staging.Entry
+		want  string
+	}{
+		"update without a value": {staging.Entry{Operation: staging.OperationUpdate}, "param /app/x: update without a value"},
+		"create without a value": {staging.Entry{Operation: staging.OperationCreate}, "param /app/x: create without a value"},
+		"unknown operation":      {staging.Entry{Operation: "rename", Value: new("v")}, `param /app/x: unknown operation "rename"`},
+		"empty value":            {staging.Entry{Operation: staging.OperationUpdate, Value: new("")}, ""},
+		"delete":                 {staging.Entry{Operation: staging.OperationDelete}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			state := staging.NewEmptyState()
+			state.Entries[staging.ServiceParam][staging.EntryKey{Name: "/app/x"}] = tt.entry
+
+			working := testutil.NewMockStore()
+			uc := &ImportUseCase{
+				Source:  &importCannedReader{states: map[staging.Service]*staging.State{staging.ServiceParam: state}},
+				Working: working,
+			}
+
+			_, err := uc.Execute(t.Context(), ImportInput{})
+
+			kept, listErr := working.ListEntries(t.Context(), staging.ServiceParam)
+			require.NoError(t, listErr)
+
+			if tt.want == "" {
+				require.NoError(t, err)
+				assert.Len(t, kept[staging.ServiceParam], 1)
+
+				return
+			}
+
+			require.ErrorContains(t, err, tt.want)
+			assert.Empty(t, kept[staging.ServiceParam])
+		})
+	}
+}
+
 func TestImportError(t *testing.T) {
 	t.Parallel()
 

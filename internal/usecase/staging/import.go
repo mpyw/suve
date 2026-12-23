@@ -97,6 +97,10 @@ func (u *ImportUseCase) Execute(ctx context.Context, input ImportInput) (*Import
 		return nil, ErrNothingToImport
 	}
 
+	if err := checkImportedEntries(sourceState); err != nil {
+		return nil, &ImportError{Op: importOpLoad, Err: err}
+	}
+
 	output := &ImportOutput{}
 
 	// For a cross-scope import, the envelope's BaseModifiedAt values track a
@@ -133,6 +137,30 @@ func (u *ImportUseCase) Execute(ctx context.Context, input ImportInput) (*Import
 	}
 
 	return output, nil
+}
+
+// checkImportedEntries rejects entries that no command can stage. Apply would skip
+// an update without a value and report a success.
+func checkImportedEntries(state *staging.State) error {
+	var errs []error
+
+	for _, svc := range []staging.Service{staging.ServiceParam, staging.ServiceSecret} {
+		for _, key := range staging.SortedEntryKeys(state.Entries[svc]) {
+			entry := state.Entries[svc][key]
+
+			switch entry.Operation {
+			case staging.OperationCreate, staging.OperationUpdate:
+				if entry.Value == nil {
+					errs = append(errs, fmt.Errorf("%s %s: %s without a value", svc, key.Label(), entry.Operation))
+				}
+			case staging.OperationDelete:
+			default:
+				errs = append(errs, fmt.Errorf("%s %s: unknown operation %q", svc, key.Label(), entry.Operation))
+			}
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 // reAnchorState re-bases every staged item that carries a BaseModifiedAt onto
