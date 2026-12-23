@@ -149,7 +149,7 @@ func TestSDKFreeProviderVocabulary(t *testing.T) {
 func TestFrontendsDoNotWriteStagingStore(t *testing.T) {
 	t.Parallel()
 
-	writes := []string{"StageEntry", "StageTag", "UnstageEntry", "UnstageTag", "UnstageAll"}
+	writes := []string{"StageEntry", "StageTag", "UnstageEntry", "UnstageTag", "UnstageAll", "WriteState"}
 	fset := token.NewFileSet()
 
 	for _, root := range []string{"cli", "gui", "staging/cli", "tui"} {
@@ -169,6 +169,12 @@ func TestFrontendsDoNotWriteStagingStore(t *testing.T) {
 			file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 			if err != nil {
 				return err
+			}
+
+			for _, imp := range file.Imports {
+				if imp.Path.Value == `"github.com/mpyw/suve/internal/staging/transition"` {
+					t.Errorf("%s imports the staging state machine: change staged items through internal/usecase/staging", path)
+				}
 			}
 
 			ast.Inspect(file, func(n ast.Node) bool {

@@ -109,7 +109,7 @@ spec StageLifecycle {
     tagForeign = false
   }
 
-  // SRC: internal/usecase/staging/unstage.go, reduceReset
+  // SRC: internal/usecase/staging/unstage.go, Execute
   @requirement("MODEL-STAGE-RESET")
   action reset() {
     entry = NotStaged

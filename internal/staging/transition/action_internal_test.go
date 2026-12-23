@@ -20,13 +20,10 @@ func TestEntryAction_Marker(t *testing.T) {
 
 	var _ EntryAction = EntryActionDelete{}
 
-	var _ EntryAction = EntryActionReset{}
-
 	// Call the marker methods directly
 	EntryActionAdd{Value: "test"}.isEntryAction()
 	EntryActionEdit{Value: "test"}.isEntryAction()
 	EntryActionDelete{}.isEntryAction()
-	EntryActionReset{}.isEntryAction()
 }
 
 func TestTagAction_Marker(t *testing.T) {

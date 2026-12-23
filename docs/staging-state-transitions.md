@@ -37,12 +37,12 @@ stateDiagram-v2
     Create --> Create: add (update draft)
     Create --> Create: edit (update draft)
     Create --> NotStaged: delete [also unstage tags]
-    Create --> NotStaged: reset
+    Create --> NotStaged: reset [also unstage tags]
 
     Update --> Update: edit (value != remote)
     Update --> NotStaged: edit (value = remote) [auto-unstage]
     Update --> Delete: delete
-    Update --> NotStaged: reset
+    Update --> NotStaged: reset [also unstage tags]
 
     Delete --> NotStaged: reset
     Delete --> Delete: delete [no-op]
@@ -105,7 +105,7 @@ remote value: "foo"
 ```
 
 #### Kept Staged Options
-When `add` or `edit` re-stages an entry that is already staged, a value type (`--secure`/`--type`) or `--description` the command does not give keeps its staged value. Only an option given again replaces it, so an empty description cannot clear a staged one; reset the entry instead. A GUI re-edit never passes these options, so it keeps them. An entry that is unstaged (by `reset`, or by an `edit` back to the remote value) loses them.
+When `add` or `edit` re-stages an entry that is already staged, a value type (`--secure`/`--type`) or `--description` the command does not give keeps its staged value. Only an option given again replaces it, so an empty description cannot clear a staged one; reset the entry instead (this also drops its staged tags). A GUI re-edit never passes these options, so it keeps them. An entry that is unstaged (by `reset`, or by an `edit` back to the remote value) loses them.
 
 ```
 -> edit /app/config v1 --description "new desc" -> Update staged (description="new desc")

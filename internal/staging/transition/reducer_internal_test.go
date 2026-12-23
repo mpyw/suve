@@ -250,60 +250,6 @@ func TestReduceEntry_Delete(t *testing.T) {
 	}
 }
 
-func TestReduceEntry_Reset(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		state     EntryState
-		wantState EntryStagedState
-	}{
-		{
-			name: "NotStaged -> NotStaged",
-			state: EntryState{
-				CurrentValue: nil,
-				StagedState:  EntryStagedStateNotStaged{},
-			},
-			wantState: EntryStagedStateNotStaged{},
-		},
-		{
-			name: "Create -> NotStaged",
-			state: EntryState{
-				CurrentValue: nil,
-				StagedState:  EntryStagedStateCreate{DraftValue: "draft"},
-			},
-			wantState: EntryStagedStateNotStaged{},
-		},
-		{
-			name: "Update -> NotStaged",
-			state: EntryState{
-				CurrentValue: new("current"),
-				StagedState:  EntryStagedStateUpdate{DraftValue: "updated"},
-			},
-			wantState: EntryStagedStateNotStaged{},
-		},
-		{
-			name: "Delete -> NotStaged",
-			state: EntryState{
-				CurrentValue: new("current"),
-				StagedState:  EntryStagedStateDelete{},
-			},
-			wantState: EntryStagedStateNotStaged{},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			result := ReduceEntry(tt.state, EntryActionReset{})
-			assert.Equal(t, tt.wantState, result.NewState.StagedState)
-			assert.True(t, result.DiscardTags)
-			assert.NoError(t, result.Error)
-		})
-	}
-}
-
 func TestReduceTag_Tag(t *testing.T) {
 	t.Parallel()
 

@@ -30,11 +30,6 @@ type EntryActionDelete struct{}
 
 func (EntryActionDelete) isEntryAction() {}
 
-// EntryActionReset represents resetting (unstaging) an entry.
-type EntryActionReset struct{}
-
-func (EntryActionReset) isEntryAction() {}
-
 // TagAction represents an action on tags.
 // This is a sealed interface - only the types defined in this package implement it.
 type TagAction interface {

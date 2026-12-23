@@ -51,8 +51,6 @@ func ReduceEntry(state EntryState, action EntryAction) EntryTransitionResult {
 		result = reduceEdit(state, a)
 	case EntryActionDelete:
 		result = reduceDelete(state)
-	case EntryActionReset:
-		result = reduceReset(state)
 	}
 
 	return result
@@ -190,16 +188,6 @@ func reduceDelete(state EntryState) EntryTransitionResult {
 	}
 
 	return EntryTransitionResult{NewState: state, DiscardTags: discardTags}
-}
-
-// reduceReset handles the RESET action.
-//
-// Transition rules:
-//   - Any → NotStaged  (unstage entry, also unstage tags)
-func reduceReset(state EntryState) EntryTransitionResult {
-	state.StagedState = EntryStagedStateNotStaged{}
-
-	return EntryTransitionResult{NewState: state, DiscardTags: true}
 }
 
 // reduceTag handles the TAG action.

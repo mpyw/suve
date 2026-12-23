@@ -6,7 +6,6 @@ import (
 
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store"
-	"github.com/mpyw/suve/internal/staging/transition"
 )
 
 // UnstageUseCase takes back what is staged for one item. It never reads the
@@ -25,24 +24,17 @@ type UnstageOutput struct {
 // Execute drops the staged value change and the staged tag changes of key. It is
 // not an error when nothing is staged.
 func (u *UnstageUseCase) Execute(ctx context.Context, key staging.EntryKey) (*UnstageOutput, error) {
-	entryState, err := transition.LoadEntryState(ctx, u.Store, u.Service, key, nil)
-	if err != nil {
-		return nil, err
+	entryErr := u.Store.UnstageEntry(ctx, u.Service, key)
+	if entryErr != nil && !errors.Is(entryErr, staging.ErrNotStaged) {
+		return nil, entryErr
 	}
 
-	tags, err := u.Store.GetTag(ctx, u.Service, key)
-	if err != nil && !errors.Is(err, staging.ErrNotStaged) {
-		return nil, err
+	tagErr := u.Store.UnstageTag(ctx, u.Service, key)
+	if tagErr != nil && !errors.Is(tagErr, staging.ErrNotStaged) {
+		return nil, tagErr
 	}
 
-	_, notStaged := entryState.StagedState.(transition.EntryStagedStateNotStaged)
-
-	executor := transition.NewExecutor(u.Store)
-	if _, err := executor.ExecuteEntry(ctx, u.Service, key, entryState, transition.EntryActionReset{}, nil); err != nil {
-		return nil, err
-	}
-
-	return &UnstageOutput{Entry: !notStaged, Tags: tags != nil}, nil
+	return &UnstageOutput{Entry: entryErr == nil, Tags: tagErr == nil}, nil
 }
 
 // CancelAddTag takes back the staged addition of one tag.

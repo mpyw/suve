@@ -133,7 +133,7 @@ EXAMPLES:
 func resetHelp(cfg CommandConfig) string {
 	return renderHelp(cfg, `Remove a {item} from staging area or restore to a specific version.
 
-Without a version specifier, the {item} is simply removed from staging.
+Without a version specifier, the {item} is removed from staging, with its tag changes.
 With a version specifier, the value at that version is fetched and staged.
 
 Use '{path} reset --all' to unstage all {item}s at once.

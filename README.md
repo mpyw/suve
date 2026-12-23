@@ -1013,7 +1013,7 @@ Every backend shares one staging workflow, invoked as `suve <provider> stage <se
 | `status` | `--verbose` (`-v`) | Show staged changes |
 | `diff` | `--parse-json` (`-j`)<br>`--no-pager` | Compare staged vs the live backend |
 | `apply` | `--yes`<br>`--ignore-conflicts`² | Apply staged changes |
-| `reset` | `--all` | Unstage; or `reset <name>#<VERSION>` / `<name>~N` restores that live version as the staged value³ |
+| `reset` | `--all` | Unstage an entry and its tag changes; or `reset <name>#<VERSION>` / `<name>~N` restores that live version as the staged value³ |
 | `tag` / `untag` | `<KEY>=<VALUE>...` / `<KEY>...` | Stage tag additions / removals |
 | `export` / `import` | see [Export / Import Commands](#export--import-commands) | Portable snapshot files (per service, or every AWS service at once) |
 
