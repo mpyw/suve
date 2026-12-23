@@ -329,6 +329,8 @@ func exportAction(service staging.Service, resolver staging.ScopeResolver) func(
 			},
 		}
 
+		notCleared := false
+
 		_, err = uc.Execute(ctx, usestaging.ExportInput{Service: service, Keep: cmd.Bool("keep")})
 		if err != nil {
 			if errors.Is(err, usestaging.ErrNothingToExport) {
@@ -338,10 +340,12 @@ func exportAction(service staging.Service, resolver staging.ScopeResolver) func(
 			}
 
 			// A non-fatal error means the export files were written but clearing the
-			// working area failed; warn and continue to the success message.
+			// working area failed; warn, and do not claim that it is empty.
 			var expErr *usestaging.ExportError
 			if errors.As(err, &expErr) && expErr.NonFatal {
 				output.Warning(cmd.Root().ErrWriter, "%v", err)
+
+				notCleared = true
 			} else {
 				return err
 			}
@@ -351,6 +355,8 @@ func exportAction(service staging.Service, resolver staging.ScopeResolver) func(
 		kept := cmd.Bool("keep")
 
 		switch {
+		case notCleared:
+			output.Warning(cmd.Root().ErrWriter, "Exported, but some or all of the changes are still staged. A later apply writes them.")
 		case encrypted && kept:
 			output.Success(cmd.Root().Writer, "Staged changes exported (encrypted, kept in the working staging area)")
 		case encrypted:
