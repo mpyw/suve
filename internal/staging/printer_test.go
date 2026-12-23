@@ -73,6 +73,17 @@ func TestEntryPrinter_PrintEntry(t *testing.T) {
 			wantContains: []string{"M", "/app/config", "Staged:", "Value:", "..."},
 		},
 		{
+			name:      "a long value is cut between characters (#1167)",
+			entryName: "/app/config",
+			entry: staging.Entry{
+				Operation: staging.OperationUpdate,
+				Value:     new("x" + strings.Repeat("あ", 150)),
+				StagedAt:  fixedTime,
+			},
+			verbose:      true,
+			wantContains: []string{"x" + strings.Repeat("あ", 99) + "..."},
+		},
+		{
 			name:      "delete operation verbose without options",
 			entryName: "/app/secret",
 			entry: staging.Entry{
