@@ -254,10 +254,9 @@ func TestReduceEntry_Reset(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name            string
-		state           EntryState
-		wantState       EntryStagedState
-		wantDiscardTags bool
+		name      string
+		state     EntryState
+		wantState EntryStagedState
 	}{
 		{
 			name: "NotStaged -> NotStaged",
@@ -268,13 +267,12 @@ func TestReduceEntry_Reset(t *testing.T) {
 			wantState: EntryStagedStateNotStaged{},
 		},
 		{
-			name: "Create -> NotStaged (also unstage tags)",
+			name: "Create -> NotStaged",
 			state: EntryState{
 				CurrentValue: nil,
 				StagedState:  EntryStagedStateCreate{DraftValue: "draft"},
 			},
-			wantState:       EntryStagedStateNotStaged{},
-			wantDiscardTags: true,
+			wantState: EntryStagedStateNotStaged{},
 		},
 		{
 			name: "Update -> NotStaged",
@@ -300,7 +298,7 @@ func TestReduceEntry_Reset(t *testing.T) {
 
 			result := ReduceEntry(tt.state, EntryActionReset{})
 			assert.Equal(t, tt.wantState, result.NewState.StagedState)
-			assert.Equal(t, tt.wantDiscardTags, result.DiscardTags)
+			assert.True(t, result.DiscardTags)
 			assert.NoError(t, result.Error)
 		})
 	}

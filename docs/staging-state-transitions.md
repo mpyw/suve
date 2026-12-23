@@ -74,12 +74,12 @@ stateDiagram-v2
 | Create | `add` | - | Create | Update draft value |
 | Create | `edit` | - | Create | Update draft value |
 | Create | `delete` | - | NotStaged | Unstage + discard tags |
-| Create | `reset` | - | NotStaged | Unstage only |
+| Create | `reset` | - | NotStaged | Unstage + discard tags |
 | Create | `tag/untag` | - | HasChanges | Tags apply on resource creation |
 | Update | `edit` | value != remote | Update | Update draft value |
 | Update | `edit` | value = remote | NotStaged | Auto-unstage (reverted) |
 | Update | `delete` | - | Delete | Convert to delete |
-| Update | `reset` | - | NotStaged | Unstage |
+| Update | `reset` | - | NotStaged | Unstage + discard tags |
 | Delete | `edit` | - | **ERROR** | Must reset first |
 | Delete | `add` | - | **ERROR** | Cannot add to delete-staged |
 | Delete | `delete` | - | Delete | No-op |

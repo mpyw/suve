@@ -40,8 +40,12 @@ requirements StagedChanges {
   event reset = User resets Item in Known
     set change = Nothing,
         valueTouched = false,
-        tagged = if change == Nothing or change == Creating then false else tagged,
-        tagsTouched = if change == Nothing or change == Creating then false else tagsTouched
+        tagged = false,
+        tagsTouched = false
+  // The GUI and TUI can take back a tag change alone.
+  event cancel = User cancels Item in Known
+    set tagged = false,
+        tagsTouched = false
   // reset --all
   event drop = User drops Item in Known
     set change = Nothing,
@@ -247,12 +251,11 @@ requirements StagedChanges {
     User applies i1 with valueDone true, tagsDone false, forced true, holds true
     then i1.change == Nothing
   }
-  scenario AC-STAGE-007 "A reset of an update keeps its tags, and a second one drops them" {
+  scenario AC-STAGE-007 "A reset drops the value change and the tag changes" {
     Others write i1
     User edits i1 with same false
     User tags i1 with keeps true
     User resets i1
-    User applies i1 with valueDone false, tagsDone true, forced false, holds false
     then i1.change == Nothing and not i1.tagged
   }
   scenario AC-STAGE-008 "A resource that is already gone counts as deleted" {

@@ -109,20 +109,30 @@ spec StageLifecycle {
     tagForeign = false
   }
 
-  // SRC: internal/usecase/staging/reset.go, reduceReset
+  // SRC: internal/usecase/staging/unstage.go, reduceReset
   @requirement("MODEL-STAGE-RESET")
   action reset() {
-    if entry == NotStaged or entry == Create {
-      tag = NoTag
-      tagMissed = false
-      tagBased = false
-      tagStale = false
-      tagForeign = false
-    }
     entry = NotStaged
     draft = none
     entryStale = false
     entryForeign = false
+    tag = NoTag
+    tagMissed = false
+    tagBased = false
+    tagStale = false
+    tagForeign = false
+  }
+
+  // SRC: internal/usecase/staging/unstage.go, CancelAddTag and CancelRemoveTag.
+  // Only the GUI and TUI offer it.
+  @requirement("MODEL-STAGE-RESET")
+  action cancelTag() {
+    requires tag != NoTag
+    tag = NoTag
+    tagMissed = false
+    tagBased = false
+    tagStale = false
+    tagForeign = false
   }
 
   // SRC: internal/usecase/staging/reset.go, unstageAll

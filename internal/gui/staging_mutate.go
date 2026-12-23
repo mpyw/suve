@@ -10,7 +10,6 @@
 package gui
 
 import (
-	"errors"
 	"fmt"
 	"time"
 
@@ -156,25 +155,12 @@ func (a *App) StagingDelete(service, name string, force bool, recoveryWindow int
 // selects the Azure App Configuration namespace of the entry (empty for the
 // null/default namespace and every other provider).
 func (a *App) StagingUnstage(service, name, namespace string) (*StagingUnstageResult, error) {
-	store, err := a.getStagingStore(kindForService(service))
+	uc, err := a.stagingUnstageUseCase(service)
 	if err != nil {
 		return nil, err
 	}
 
-	svc, err := a.getService(service)
-	if err != nil {
-		return nil, err
-	}
-
-	key := staging.EntryKey{Name: name, Namespace: namespace}
-
-	// Unstage entry (ignore ErrNotStaged)
-	if err := store.UnstageEntry(a.ctx, svc, key); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-		return nil, err
-	}
-
-	// Unstage tags (ignore ErrNotStaged)
-	if err := store.UnstageTag(a.ctx, svc, key); err != nil && !errors.Is(err, staging.ErrNotStaged) {
+	if _, err := uc.Execute(a.ctx, staging.EntryKey{Name: name, Namespace: namespace}); err != nil {
 		return nil, err
 	}
 
@@ -249,36 +235,13 @@ func (a *App) StagingRemoveTag(service, name, key, namespace string) (*StagingRe
 // StagingCancelAddTag cancels a staged tag addition (removes from Add only).
 // namespace selects the Azure App Configuration namespace of the tagged setting.
 func (a *App) StagingCancelAddTag(service, name, key, namespace string) (*StagingCancelAddTagResult, error) {
-	store, err := a.getStagingStore(kindForService(service))
+	uc, err := a.stagingUnstageUseCase(service)
 	if err != nil {
 		return nil, err
 	}
 
-	svc, err := a.getService(service)
-	if err != nil {
+	if err := uc.CancelAddTag(a.ctx, staging.EntryKey{Name: name, Namespace: namespace}, key); err != nil {
 		return nil, err
-	}
-
-	entryKey := staging.EntryKey{Name: name, Namespace: namespace}
-
-	// Get existing tag entry
-	tagEntry, err := store.GetTag(a.ctx, svc, entryKey)
-	if err != nil {
-		return nil, err
-	}
-
-	// Remove key from Add
-	delete(tagEntry.Add, key)
-
-	// If tag entry has no meaningful content, unstage it
-	if len(tagEntry.Add) == 0 && tagEntry.Remove.Len() == 0 {
-		if err := store.UnstageTag(a.ctx, svc, entryKey); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := store.StageTag(a.ctx, svc, entryKey, *tagEntry); err != nil {
-			return nil, err
-		}
 	}
 
 	return &StagingCancelAddTagResult{Name: name}, nil
@@ -287,6 +250,21 @@ func (a *App) StagingCancelAddTag(service, name, key, namespace string) (*Stagin
 // StagingCancelRemoveTag cancels a staged tag removal (removes from Remove only).
 // namespace selects the Azure App Configuration namespace of the tagged setting.
 func (a *App) StagingCancelRemoveTag(service, name, key, namespace string) (*StagingCancelRemoveTagResult, error) {
+	uc, err := a.stagingUnstageUseCase(service)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := uc.CancelRemoveTag(a.ctx, staging.EntryKey{Name: name, Namespace: namespace}, key); err != nil {
+		return nil, err
+	}
+
+	return &StagingCancelRemoveTagResult{Name: name}, nil
+}
+
+// stagingUnstageUseCase returns the use case that takes back staged changes of a
+// service.
+func (a *App) stagingUnstageUseCase(service string) (*stagingusecase.UnstageUseCase, error) {
 	store, err := a.getStagingStore(kindForService(service))
 	if err != nil {
 		return nil, err
@@ -297,29 +275,7 @@ func (a *App) StagingCancelRemoveTag(service, name, key, namespace string) (*Sta
 		return nil, err
 	}
 
-	entryKey := staging.EntryKey{Name: name, Namespace: namespace}
-
-	// Get existing tag entry
-	tagEntry, err := store.GetTag(a.ctx, svc, entryKey)
-	if err != nil {
-		return nil, err
-	}
-
-	// Remove key from Remove set
-	tagEntry.Remove.Remove(key)
-
-	// If tag entry has no meaningful content, unstage it
-	if len(tagEntry.Add) == 0 && tagEntry.Remove.Len() == 0 {
-		if err := store.UnstageTag(a.ctx, svc, entryKey); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := store.StageTag(a.ctx, svc, entryKey, *tagEntry); err != nil {
-			return nil, err
-		}
-	}
-
-	return &StagingCancelRemoveTagResult{Name: name}, nil
+	return &stagingusecase.UnstageUseCase{Service: svc, Store: store}, nil
 }
 
 // stagingEditStrategyForNamespace returns the edit strategy for a staged entry and the

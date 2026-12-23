@@ -195,16 +195,11 @@ func reduceDelete(state EntryState) EntryTransitionResult {
 // reduceReset handles the RESET action.
 //
 // Transition rules:
-//   - Create → NotStaged  (unstage entry, also unstage tags - resource was never created)
-//   - Any    → NotStaged  (unstage entry only, tags preserved)
+//   - Any → NotStaged  (unstage entry, also unstage tags)
 func reduceReset(state EntryState) EntryTransitionResult {
-	// Discard tags when resetting a staged CREATE: the resource never existed, so
-	// any staged tag change would orphan and wedge apply.
-	_, isCreate := state.StagedState.(EntryStagedStateCreate)
-
 	state.StagedState = EntryStagedStateNotStaged{}
 
-	return EntryTransitionResult{NewState: state, DiscardTags: isCreate}
+	return EntryTransitionResult{NewState: state, DiscardTags: true}
 }
 
 // reduceTag handles the TAG action.
