@@ -10,8 +10,8 @@
 package tui
 
 import (
-	"bytes"
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +19,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	teatest "github.com/charmbracelet/x/exp/teatest/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/mpyw/suve/internal/capability"
 	"github.com/mpyw/suve/internal/tui/data"
@@ -96,19 +97,25 @@ func TestTUI_EntryTabToOKSubmits(t *testing.T) {
 
 	tm := teatest.NewTestModel(t, newDialogHost(m, cmd), teatest.WithInitialTermSize(goldenTermWidth, goldenTermHeight))
 
-	var screen bytes.Buffer
+	// A key or a command's answer can still be on its way, so wait for what the form
+	// shows. This asks the form itself: the vt replay of the output stream sometimes
+	// garbles a line (#764).
+	waitView := func(marker string) {
+		require.Eventually(t, func() bool {
+			reply := make(hostViewMsg, 1)
+			tm.Send(reply)
 
-	// The focus moves through a command roundtrip, so a key sent right after it can
-	// still reach the previous field. Wait for the focus bar on the field, and for
-	// the typed text, before the next key.
+			return strings.Contains(<-reply, marker)
+		}, 10*time.Second, 10*time.Millisecond, "the form never shows %q", marker)
+	}
+	// The focus moves through a command roundtrip, so a key sent right after it could
+	// still reach the previous field. The bar marks the field that has the focus.
 	typeInto := func(title, text string) {
-		waitForInBuf(t, tm, &screen, "┃ "+title)
+		waitView("┃ " + title)
 
 		for _, r := range text {
 			tm.Send(tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
-
-		waitForInBuf(t, tm, &screen, text)
 	}
 	tab := func() { tm.Send(tea.KeyPressMsg{Code: tea.KeyTab}) }
 	enter := func() { tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter}) }
@@ -119,17 +126,16 @@ func TestTUI_EntryTabToOKSubmits(t *testing.T) {
 	tab()                        // Value -> Description
 	typeInto("Description", "mydesc")
 	tab() // Description -> [ OK ]
-	waitForInBuf(t, tm, &screen, "┃  [ OK ]")
+	waitView("┃  [ OK ]")
 	enter() // OK -> complete -> Stage/Apply popup (async)
 
 	// Enter on [ OK ] completes the huh form, but the form reaches StateCompleted
 	// through a nextField command roundtrip, so beginSubmit only opens the
 	// Stage/Apply popup a loop iteration later. Gate the commit Enter below on the
-	// popup being RENDERED — under CI load a blind Enter would otherwise arrive
+	// popup being shown — under CI load a blind Enter would otherwise arrive
 	// before the popup is up, be forwarded back into the completed form, and never
-	// reach the mutator (created stays false, #796 class). The wait matches the
-	// vt-rendered screen, not the raw stream.
-	waitForInBuf(t, tm, &screen, "Apply immediately")
+	// reach the mutator (created stays false, #796 class).
+	waitView("Apply immediately")
 
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter}) // popup: commit (staged default)
 

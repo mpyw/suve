@@ -11,6 +11,7 @@ package tui
 
 import (
 	"context"
+	"regexp"
 	"testing"
 	"time"
 
@@ -59,6 +60,13 @@ func (capMutator) Restore(context.Context, string) (data.WriteOutcome, error) {
 // hostQuitMsg quits the dialog host without typing into the embedded form.
 type hostQuitMsg struct{}
 
+// hostViewMsg asks the dialog host for the dialog's view after every message sent
+// before it. The channel needs room for one view.
+type hostViewMsg chan string
+
+// hostViewEscape matches the color codes of a view.
+var hostViewEscape = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
 // dialogHost renders a single dialog full-screen (framed like the app overlay)
 // so it can be goldened standalone, mirroring the diffHost pattern.
 type dialogHost struct {
@@ -79,6 +87,10 @@ func (h *dialogHost) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case hostQuitMsg:
 		return h, tea.Quit
+	case hostViewMsg:
+		msg <- hostViewEscape.ReplaceAllString(h.m.View(), "")
+
+		return h, nil
 	case tea.WindowSizeMsg:
 		h.w, h.h = msg.Width, msg.Height
 	}
