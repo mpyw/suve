@@ -54,7 +54,7 @@ test.describe('New while a row is selected (#980)', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.locator('#param-name')).toHaveCount(0);
 
-    expect(await getBindingArgs(page, 'ParamUpdate')).toEqual([['app/db', 'new-dev-value', '', 'dev', '']]);
+    expect(await getBindingArgs(page, 'ParamUpdate')).toEqual([['app/db', 'new-dev-value', 'String', 'dev', '']]);
     expect(await getBindingArgs(page, 'ParamSet')).toEqual([]);
   });
 

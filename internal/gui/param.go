@@ -382,7 +382,7 @@ func (a *App) ParamSet(name, value, paramType, namespace, description string) (*
 		return nil, err
 	}
 
-	return a.ParamUpdate(name, value, paramType, namespace, description)
+	return a.updateParam(store, name, value, paramType, description)
 }
 
 // ParamUpdate updates an existing parameter. Unlike ParamSet it reports an error
@@ -403,6 +403,12 @@ func (a *App) ParamUpdate(name, value, paramType, namespace, description string)
 		return nil, err
 	}
 
+	return a.updateParam(store, name, value, paramType, description)
+}
+
+// updateParam writes through the store its caller resolved, so that a scope
+// switch during a call cannot redirect the write.
+func (a *App) updateParam(store provider.Store, name, value, paramType, description string) (*ParamSetResult, error) {
 	uc := &param.UpdateUseCase{Store: store, ItemNoun: a.serviceCapability(provider.KindParam).ItemNoun}
 
 	result, err := uc.Execute(a.ctx, param.UpdateInput{
