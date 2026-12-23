@@ -420,6 +420,35 @@ func TestUntag(t *testing.T) {
 	assert.Equal(t, "prod", lo.FromPtr(written["env"]))
 }
 
+// TestUpdateTags covers #1141: additions and removals go out in one write, so a
+// failure leaves the modified time where it was.
+func TestUpdateTags(t *testing.T) {
+	t.Parallel()
+
+	var writes []map[string]*string
+
+	store := keyvault.New(&mockClient{
+		listVersFunc: func(_ context.Context, name string) ([]*azsecrets.SecretProperties, error) {
+			return []*azsecrets.SecretProperties{{
+				ID:         secretID(name, "v1"),
+				Tags:       map[string]*string{"env": new("dev"), "team": new("backend"), "keep": new("k")},
+				Attributes: &azsecrets.SecretAttributes{Created: at(1, 1)},
+			}}, nil
+		},
+		updateFunc: func(_ context.Context, _, _ string, params updParams) (updResp, error) {
+			writes = append(writes, params.Tags)
+
+			return updResp{}, nil
+		},
+	})
+
+	require.NoError(t, store.UpdateTags(t.Context(), "my-secret", map[string]string{"env": "prod"}, []string{"team"}))
+	assert.Equal(t, []map[string]*string{{"env": new("prod"), "keep": new("k")}}, writes)
+
+	require.NoError(t, store.UpdateTags(t.Context(), "my-secret", nil, nil))
+	assert.Len(t, writes, 1, "nothing to change writes nothing")
+}
+
 // TestTag_DisabledLatestVersion is the #1014 regression: an unversioned
 // GetSecret returns 403 when the latest version is disabled, but its properties
 // can still be updated. Tag reads the newest version's id and tags from the

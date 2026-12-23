@@ -89,8 +89,13 @@ func (s *versionedStrategy[H]) applyDelete(ctx context.Context, name string, ent
 	return nil
 }
 
-// ApplyTags applies staged tag changes. Additions are applied before removals.
+// ApplyTags applies staged tag changes, in one write if the provider can. Otherwise
+// additions are applied before removals.
 func (s *versionedStrategy[H]) ApplyTags(ctx context.Context, name string, tagEntry TagEntry) error {
+	if updater, ok := s.store.(provider.TagUpdater); ok {
+		return updater.UpdateTags(ctx, name, tagEntry.Add, tagEntry.Remove.Values())
+	}
+
 	if len(tagEntry.Add) > 0 {
 		if err := s.store.Tag(ctx, name, tagEntry.Add); err != nil {
 			return err
