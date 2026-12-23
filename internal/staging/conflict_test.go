@@ -25,6 +25,12 @@ func (m *mockConflictStrategy) FetchLastModified(ctx context.Context, name strin
 	return time.Time{}, nil
 }
 
+func (m *mockConflictStrategy) FetchCurrentValue(ctx context.Context, name string) (*staging.EditFetchResult, error) {
+	modified, err := m.FetchLastModified(ctx, name)
+
+	return &staging.EditFetchResult{LastModified: modified}, err
+}
+
 func (m *mockConflictStrategy) Service() staging.Service {
 	return staging.ServiceParam
 }

@@ -2976,7 +2976,7 @@ func TestApplyRunner_NamespacedFailure(t *testing.T) {
 		Value:     new("new-value"),
 		StagedAt:  time.Now(),
 	}))
-	require.NoError(t, store.StageTag(t.Context(), staging.ServiceParam, key, staging.TagEntry{
+	require.NoError(t, store.StageTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/tagged", Namespace: "prod"}, staging.TagEntry{
 		Add:      map[string]string{"env": "prod"},
 		StagedAt: time.Now(),
 	}))
@@ -2995,7 +2995,7 @@ func TestApplyRunner_NamespacedFailure(t *testing.T) {
 	err := r.run(t.Context(), applyOptions{})
 	require.Error(t, err)
 	assert.Contains(t, stderr.String(), "/app/config [prod]: boom")
-	assert.Contains(t, stderr.String(), "/app/config [prod] (tags): tag boom")
+	assert.Contains(t, stderr.String(), "/app/tagged [prod] (tags): tag boom")
 }
 
 // TestDiffRunner_NamespacedAutoUnstage verifies that the auto-unstaged warning

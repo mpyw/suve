@@ -118,9 +118,7 @@ func (u *GlobalApplyUseCase) Execute(ctx context.Context, input GlobalApplyInput
 	}
 
 	for _, s := range staged {
-		if len(s.tags) > 0 {
-			s.useCase.applyTags(ctx, s.useCase.Strategy.Service(), s.tags, s.output)
-		}
+		s.useCase.applyTagsAndRebase(ctx, s.useCase.Strategy.Service(), s.entries, s.tags, s.output)
 
 		output.Services = append(output.Services, s.output)
 		output.Succeeded += s.output.EntrySucceeded + s.output.TagSucceeded
