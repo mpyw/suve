@@ -148,7 +148,7 @@ type Tagger interface {
 
 // Store is the full provider contract for one service (e.g. AWS SSM, Google
 // Cloud Secret Manager, or Azure App Configuration). Providers may additionally implement the optional
-// Restorer and TagUpdater capabilities.
+// Restorer, TagUpdater and TagCarrier capabilities.
 type Store interface {
 	Reader
 	Writer
@@ -168,6 +168,13 @@ type TagUpdater interface {
 	// UpdateTags adds or updates the tags in add and removes the keys in remove. A
 	// key in both is removed.
 	UpdateTags(ctx context.Context, name string, add map[string]string, remove []string) error
+}
+
+// TagCarrier is a store whose tags belong to a version, so that Put copies them to
+// the version it writes. Optional: elsewhere tags belong to the entry and stay.
+type TagCarrier interface {
+	// WithoutTagCarry returns the store with a Put that copies nothing.
+	WithoutTagCarry() Store
 }
 
 // Factory builds a Store for a scope + kind. It returns ErrUnsupportedKind if

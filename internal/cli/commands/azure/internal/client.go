@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/urfave/cli/v3"
+
 	cliinternal "github.com/mpyw/suve/internal/cli/commands/internal"
 	"github.com/mpyw/suve/internal/provider"
 	"github.com/mpyw/suve/internal/staging"
@@ -25,6 +27,8 @@ type scopeCtx struct {
 	vaultName          string
 	storeName          string
 	appConfigNamespace string
+	// dropKeyVaultTags makes a new Key Vault version start without tags.
+	dropKeyVaultTags bool
 }
 
 // WithVaultName returns a context carrying the resolved Azure Key Vault name,
@@ -61,6 +65,25 @@ func WithAppConfigNamespace(ctx context.Context, namespace string) context.Conte
 	return context.WithValue(ctx, scopeContextKey{}, sc)
 }
 
+// WithNoKeepTagsFlag adds --no-keep-tags to a command that writes new versions of
+// Key Vault secrets. KeyVaultStore reads it from the context.
+func WithNoKeepTagsFlag(cmd *cli.Command) *cli.Command {
+	const name = "no-keep-tags"
+
+	cmd.Flags = append(cmd.Flags, &cli.BoolFlag{
+		Name:  name,
+		Usage: "Do not copy the tags and content type of the current Key Vault version to the new one",
+	})
+	cmd.Before = func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+		sc := scopeFromContext(ctx)
+		sc.dropKeyVaultTags = cmd.Bool(name)
+
+		return context.WithValue(ctx, scopeContextKey{}, sc), nil
+	}
+
+	return cmd
+}
+
 // AppConfigNamespace returns the Azure App Configuration namespace resolved
 // into ctx by WithAppConfigNamespace (empty = the null/default namespace).
 func AppConfigNamespace(ctx context.Context) string {
@@ -78,7 +101,16 @@ func KeyVaultStore(ctx context.Context) (provider.Store, error) {
 		)
 	}
 
-	return cliinternal.Store(ctx, provider.AzureKeyVaultScope(sc.vaultName), provider.KindSecret)
+	store, err := cliinternal.Store(ctx, provider.AzureKeyVaultScope(sc.vaultName), provider.KindSecret)
+	if err != nil {
+		return nil, err
+	}
+
+	if carrier, ok := store.(provider.TagCarrier); ok && sc.dropKeyVaultTags {
+		return carrier.WithoutTagCarry(), nil
+	}
+
+	return store, nil
 }
 
 // AppConfigStore resolves a provider.Store for the Azure App Configuration

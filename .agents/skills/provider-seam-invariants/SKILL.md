@@ -83,13 +83,16 @@ The contract is split so a provider or command implements only what it needs
 | `Store` | `Reader` + `Writer` + `Tagger` | 152-156 |
 | `Restorer` (optional) | `Restore` | 159-162 |
 | `TagUpdater` (optional) | `UpdateTags` | 167-171 |
+| `TagCarrier` (optional) | `WithoutTagCarry` | 173-178 |
 
 `Writer` carries both `Create` and `Put`: `Create` returns a wrapped
 `provider.ErrAlreadyExists` and never overwrites, while `Put` is the upsert.
 Choose `Create` when a caller must not clobber an existing entry, `Put` when it
 should. `Restorer` (soft-delete restore: AWS Secrets Manager, Azure Key Vault)
 is an optional capability a provider may add. So is `TagUpdater` (all tag changes in
-one write: Azure Key Vault, where a tag write moves the modified time).
+one write: Azure Key Vault, where a tag write moves the modified time), `TagCarrier` (tags
+belong to a version, so `Put` copies them: Azure Key Vault). It returns a store and is not a
+`WriteOption`, because a staged apply has no way to pass options to `Put`.
 
 ## 5. SDK confinement
 

@@ -31,13 +31,15 @@ type updateOptions struct {
 //
 //declscope:shared // command.go registers it
 func updateCommand() *cli.Command {
-	return &cli.Command{
+	return azureinternal.WithNoKeepTagsFlag(&cli.Command{
 		Name:      "update",
 		Usage:     "Update a secret value",
 		ArgsUsage: "<name> [<value>]",
 		Description: `Update the value of an existing secret by adding a new version.
 
 The new version becomes the current one; prior versions remain accessible by id.
+In Key Vault, tags and the content type belong to a version. suve copies them to
+the new one. Use --no-keep-tags to write it without them.
 Use 'suve azure secret create' to create a new secret.
 
 The value may be given as a positional argument, read from stdin with
@@ -57,7 +59,7 @@ EXAMPLES:
 			valueinput.ValueStdinFlag(),
 		},
 		Action: updateAction,
-	}
+	})
 }
 
 func updateAction(ctx context.Context, cmd *cli.Command) error {
@@ -93,7 +95,9 @@ func updateAction(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	uc := &secret.UpdateUseCase{Store: store}
+	// Without the permission to read values, or when the current version is disabled,
+	// the store can still copy the tags, or write without them (--no-keep-tags).
+	uc := &secret.UpdateUseCase{Store: store, WriteUnreadable: true}
 
 	if !skipConfirm {
 		currentValue, _ := uc.GetCurrentValue(ctx, name)

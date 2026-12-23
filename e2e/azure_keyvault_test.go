@@ -455,3 +455,55 @@ func TestAzureKeyVault_DeleteConfirmTarget(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "keep-me", stdout)
 }
+
+// TestAzureKeyVault_UpdateKeepsTags guards #1142: a new version starts without
+// tags, so a direct update and a staged one copy them unless told otherwise.
+func TestAzureKeyVault_UpdateKeepsTags(t *testing.T) {
+	setupAzureKeyVault(t)
+	setAzureKeyVaultStagingKey(t)
+	setupTempHome(t)
+
+	const name = "suve-e2e-kv-keep-tags"
+
+	cleanup := func() { _, _ = runAzureSecret(t, "delete", "--yes", name) }
+	cleanup()
+	t.Cleanup(cleanup)
+
+	_, err := runAzureSecret(t, "create", name, "v1")
+	require.NoError(t, err)
+	_, err = runAzureSecret(t, "tag", name, "owner=team-a")
+	require.NoError(t, err)
+
+	show := func(value string) string {
+		t.Helper()
+
+		out, err := runAzureSecret(t, "show", "--no-pager", name)
+		require.NoError(t, err)
+		require.Contains(t, out, value)
+
+		return out
+	}
+
+	// Key Vault orders versions by whole seconds.
+	time.Sleep(1100 * time.Millisecond)
+
+	_, err = runAzureSecret(t, "update", "--yes", name, "v2")
+	require.NoError(t, err)
+	assert.Contains(t, show("v2"), "team-a")
+
+	time.Sleep(1100 * time.Millisecond)
+
+	_, err = runAzureStage(t, "secret", "edit", name, "v3")
+	require.NoError(t, err)
+	_, err = runAzureStage(t, "secret", "apply", "--yes")
+	require.NoError(t, err)
+	assert.Contains(t, show("v3"), "team-a")
+
+	time.Sleep(1100 * time.Millisecond)
+
+	_, err = runAzureStage(t, "secret", "edit", name, "v4")
+	require.NoError(t, err)
+	_, err = runAzureStage(t, "apply", "--yes", "--no-keep-tags")
+	require.NoError(t, err)
+	assert.NotContains(t, show("v4"), "team-a")
+}

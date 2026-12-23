@@ -942,7 +942,7 @@ Secrets are versioned by opaque IDs and have no staging labels. Select the vault
 | [`suve azure secret diff`](docs/azure.md#suve-azure-secret-diff) | `--parse-json` (`-j`)<br>`--no-pager`<br>`--output=<FORMAT>` | Compare versions |
 | [`suve azure secret list`](docs/azure.md#suve-azure-secret-list) | `--filter=<REGEX>`<br>`--show`<br>`--output=<FORMAT>` | List secrets |
 | [`suve azure secret create`](docs/azure.md#suve-azure-secret-create) | | Create new secret |
-| [`suve azure secret update`](docs/azure.md#suve-azure-secret-update) | `--yes` | Update existing secret |
+| [`suve azure secret update`](docs/azure.md#suve-azure-secret-update) | `--yes`<br>`--no-keep-tags` | Update existing secret |
 | [`suve azure secret delete`](docs/azure.md#suve-azure-secret-delete) | `--yes` | Delete secret (soft-delete) |
 | [`suve azure secret restore`](docs/azure.md#suve-azure-secret-restore) | | Recover a soft-deleted secret |
 | [`suve azure secret tag`](docs/azure.md#suve-azure-secret-tag) | `<KEY>=<VALUE>...` | Add or update tags |
@@ -1012,7 +1012,7 @@ Every backend shares one staging workflow, invoked as `suve <provider> stage <se
 | `delete` | AWS Secrets Manager: `--force`<br>`--recovery-window=<DAYS>` | Stage a deletion |
 | `status` | `--verbose` (`-v`) | Show staged changes |
 | `diff` | `--parse-json` (`-j`)<br>`--no-pager` | Compare staged vs the live backend |
-| `apply` | `--yes`<br>`--ignore-conflicts`² | Apply staged changes |
+| `apply` | `--yes`<br>`--ignore-conflicts`²<br>Azure Key Vault: `--no-keep-tags` | Apply staged changes |
 | `reset` | `--all` | Unstage an entry and its tag changes; or `reset <name>#<VERSION>` / `<name>~N` restores that live version as the staged value³ |
 | `tag` / `untag` | `<KEY>=<VALUE>...` / `<KEY>...` | Stage tag additions / removals |
 | `export` / `import` | see [Export / Import Commands](#export--import-commands) | Portable snapshot files (per service, or every AWS service at once) |
@@ -1033,7 +1033,7 @@ Every backend shares one staging workflow, invoked as `suve <provider> stage <se
 |---------|---------|-------------|
 | `suve stage status` | `--verbose` (`-v`) | Show all staged changes |
 | `suve stage diff` | `--parse-json` (`-j`)<br>`--no-pager` | Compare all staged vs the live backend |
-| `suve stage apply` | `--yes`<br>`--ignore-conflicts` | Apply all staged changes |
+| `suve stage apply` | `--yes`<br>`--ignore-conflicts`<br>Azure: `--no-keep-tags` | Apply all staged changes |
 | `suve stage reset` | `--all` | Unstage all changes |
 
 ### Export / Import Commands
