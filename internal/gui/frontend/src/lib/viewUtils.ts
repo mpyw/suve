@@ -118,3 +118,27 @@ export function definedEntries(m: { [key: string]: string | undefined }): [strin
 export function parseError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
+
+/**
+ * What to tell the user when a staging write staged nothing or took back an
+ * earlier staged change, in the words of the TUI; '' when it staged the change.
+ */
+export function stagingNotice(
+  kind: 'value' | 'tags' | 'delete',
+  result: { name: string; skipped?: boolean; unstaged?: boolean } | null
+): string {
+  if (!result) return '';
+  if (result.unstaged) {
+    const text = {
+      value: 'Reverted to the base value — change auto-unstaged.',
+      tags: 'Reverted to the current tags — change auto-unstaged.',
+      delete: 'Removed the staged create; no delete was staged.',
+    }[kind];
+    return `${result.name}: ${text}`;
+  }
+  if (result.skipped) {
+    const same = kind === 'tags' ? 'same as the current tags' : 'it matches the current one';
+    return `${result.name}: No change — ${same}; nothing staged.`;
+  }
+  return '';
+}

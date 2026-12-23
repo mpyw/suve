@@ -581,6 +581,24 @@ func TestApp_ExportImport(t *testing.T) {
 		assert.Len(t, status.Param, 1)
 	})
 
+	t.Run("export reports that the working area was not cleared (#1173)", func(t *testing.T) {
+		t.Parallel()
+
+		app := newStagingTransferTestApp(t, awsScope)
+		require.NoError(t, app.stagingStore.StageEntry(app.ctx, staging.ServiceParam,
+			staging.EntryKey{Name: "/app/config"}, staging.Entry{Operation: staging.OperationUpdate, Value: lo.ToPtr("v")}))
+
+		working, ok := app.stagingStore.(*testutil.MockStore)
+		require.True(t, ok)
+
+		working.WriteStateErr = errors.New("disk full")
+
+		exp, err := app.StagingExport(filepath.Join(t.TempDir(), "param.json"), "param", "", false)
+		require.NoError(t, err)
+		assert.Equal(t, 1, exp.EntryCount)
+		assert.Contains(t, exp.ClearError, "disk full")
+	})
+
 	t.Run("export --keep retains the working area", func(t *testing.T) {
 		t.Parallel()
 

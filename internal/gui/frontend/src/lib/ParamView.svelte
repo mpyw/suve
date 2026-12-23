@@ -8,10 +8,11 @@
   import EyeIcon from './icons/EyeIcon.svelte';
   import EyeOffIcon from './icons/EyeOffIcon.svelte';
   import Modal from './Modal.svelte';
+  import Notice from './Notice.svelte';
   import StagingBanner from './StagingBanner.svelte';
   import TagList from './TagList.svelte';
   import { createDiffMode } from './useDiffMode.svelte';
-  import { capitalize, createDebouncer, formatDate, maskValue, NS_ALL, NS_NULL, parseError } from './viewUtils';
+  import { capitalize, createDebouncer, formatDate, maskValue, NS_ALL, NS_NULL, parseError, stagingNotice } from './viewUtils';
   import './common.css';
 
   interface Props {
@@ -67,6 +68,8 @@
   let withValue = $state(false);
   let loading = $state(false);
   let error = $state('');
+  // Says that the last staging write staged nothing (#1169).
+  let notice = $state('');
 
   // Monotonic request id. Filter/prefix input is debounced, but debounce only
   // delays dispatch — it does not serialize in-flight requests. A slow broader
@@ -291,6 +294,7 @@
       return;
     }
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       // Edit vs create comes from how the modal was opened, never from the typed
@@ -316,7 +320,8 @@
           // description, or undo what somebody else changes before the apply.
           const newType = setForm.type === shownMetadata.type ? '' : setForm.type;
           const newDescription = description === shownMetadata.description ? '' : description;
-          await StagingEdit('param', setForm.name, setForm.value, targetNamespace, setForm.baseModifiedAt, newType, newDescription);
+          const result = await StagingEdit('param', setForm.name, setForm.value, targetNamespace, setForm.baseModifiedAt, newType, newDescription);
+          notice = stagingNotice('value', result);
         } else {
           await StagingAdd('param', setForm.name, setForm.value, targetNamespace, setForm.type, description);
         }
@@ -343,6 +348,7 @@
 
   async function handleDelete() {
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       if (immediate) {
@@ -352,7 +358,8 @@
         }
         await loadParams({ prefix, filter, recursive, withValue });
       } else {
-        await StagingDelete('param', deleteTarget, false, 0, selectedEntryNamespace);
+        const result = await StagingDelete('param', deleteTarget, false, 0, selectedEntryNamespace);
+        notice = stagingNotice('delete', result);
         onstagingchange?.();
       }
       showDeleteModal = false;
@@ -402,12 +409,14 @@
       return;
     }
     tagLoading = true;
+    notice = '';
     tagError = '';
     try {
       if (immediate) {
         await ParamAddTag(selectedParam, tagForm.key, tagForm.value, selectedEntryNamespace);
       } else {
-        await StagingAddTag('param', selectedParam, tagForm.key, tagForm.value, selectedEntryNamespace);
+        const result = await StagingAddTag('param', selectedParam, tagForm.key, tagForm.value, selectedEntryNamespace);
+        notice = stagingNotice('tags', result);
         onstagingchange?.();
       }
       showTagModal = false;
@@ -428,12 +437,14 @@
   async function handleRemoveTag() {
     if (!selectedParam || !removeTagTarget) return;
     removeTagLoading = true;
+    notice = '';
     removeTagError = '';
     try {
       if (immediate) {
         await ParamRemoveTag(selectedParam, removeTagTarget, selectedEntryNamespace);
       } else {
-        await StagingRemoveTag('param', selectedParam, removeTagTarget, selectedEntryNamespace);
+        const result = await StagingRemoveTag('param', selectedParam, removeTagTarget, selectedEntryNamespace);
+        notice = stagingNotice('tags', result);
         onstagingchange?.();
       }
       showRemoveTagModal = false;
@@ -492,6 +503,10 @@
 
   {#if error}
     <div class="error-banner">{error}</div>
+  {/if}
+
+  {#if notice}
+    <Notice testid="staging-notice" ondismiss={() => notice = ''}>{notice}</Notice>
   {/if}
 
   <div class="content">

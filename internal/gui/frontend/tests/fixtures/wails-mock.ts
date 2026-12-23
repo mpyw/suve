@@ -229,6 +229,11 @@ export interface MockState {
   // cleared). The bucket is NOT emptied, so the entries remain staged — exactly
   // the drift the GUI must now surface as a warning (#447).
   stagingApplyUnstageErrorService?: Service;
+  // What StagingEdit, StagingDelete, StagingAddTag and StagingRemoveTag report
+  // instead of staging the change, as the backend does for one without effect.
+  stagingOutcome?: { skipped?: boolean; unstaged?: boolean };
+  // Why StagingExport could not clear the staging area, which then stays as it is.
+  stagingExportClearError?: string;
 }
 
 // ============================================================================
@@ -1477,6 +1482,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
         return { name };
       },
       StagingEdit: async (service: string, name: string, value: string, namespace?: string) => {
+        if (state.stagingOutcome) return { name, ...state.stagingOutcome };
         const staged = service === 'param' ? currentBucket().param : currentBucket().secret;
         const ns = namespace ?? '';
         const existing = staged.find((s: any) => s.name === name && (s.namespace ?? '') === ns);
@@ -1488,6 +1494,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
         return { name };
       },
       StagingDelete: async (service: string, name: string, _force?: boolean, _recoveryWindow?: number, namespace?: string) => {
+        if (state.stagingOutcome) return { name, ...state.stagingOutcome };
         const staged = service === 'param' ? currentBucket().param : currentBucket().secret;
         staged.push({ name, operation: 'delete', namespace: namespace ?? '' });
         return { name };
@@ -1505,6 +1512,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
         return { name };
       },
       StagingAddTag: async (service: string, name: string, key: string, value: string, namespace?: string) => {
+        if (state.stagingOutcome) return { name, ...state.stagingOutcome };
         const tagStaged = service === 'param' ? currentBucket().paramTags : currentBucket().secretTags;
         const ns = namespace ?? '';
         let entry = tagStaged.find((t: any) => t.name === name && (t.namespace ?? '') === ns);
@@ -1516,6 +1524,7 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
         return { name };
       },
       StagingRemoveTag: async (service: string, name: string, key: string, namespace?: string) => {
+        if (state.stagingOutcome) return { name, ...state.stagingOutcome };
         const tagStaged = service === 'param' ? currentBucket().paramTags : currentBucket().secretTags;
         const ns = namespace ?? '';
         let entry = tagStaged.find((t: any) => t.name === name && (t.namespace ?? '') === ns);
@@ -1592,9 +1601,9 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
           tags: tags.map((t: any) => ({ ...t, service })),
         };
 
-        const result = { entryCount: entries.length, tagCount: tags.length };
+        const result = { entryCount: entries.length, tagCount: tags.length, clearError: state.stagingExportClearError };
 
-        if (!keep) {
+        if (!keep && !state.stagingExportClearError) {
           if (service === 'param') {
             b.param = [];
             b.paramTags = [];

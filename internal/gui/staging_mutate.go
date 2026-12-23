@@ -115,7 +115,7 @@ func (a *App) StagingEdit(
 		return nil, err
 	}
 
-	return &StagingEditResult{Name: result.Name}, nil
+	return &StagingEditResult{Name: result.Name, Skipped: result.Skipped, Unstaged: result.Unstaged}, nil
 }
 
 // stagingMetadata drops the type and the description where the service has none,
@@ -177,7 +177,7 @@ func (a *App) StagingDelete(service, name string, force bool, recoveryWindow int
 		return nil, err
 	}
 
-	return &StagingDeleteResult{Name: result.Name}, nil
+	return &StagingDeleteResult{Name: result.Name, Unstaged: result.Unstaged}, nil
 }
 
 // StagingUnstage removes an item from staging (both entry and tags). namespace
@@ -226,7 +226,7 @@ func (a *App) StagingAddTag(service, name, key, value, namespace string) (*Stagi
 		return nil, err
 	}
 
-	return &StagingAddTagResult{Name: result.Name}, nil
+	return &StagingAddTagResult{Name: result.Name, Skipped: result.Skipped, Unstaged: result.Unstaged}, nil
 }
 
 // StagingRemoveTag stages removing a tag from an item. namespace selects the
@@ -258,7 +258,7 @@ func (a *App) StagingRemoveTag(service, name, key, namespace string) (*StagingRe
 		return nil, err
 	}
 
-	return &StagingRemoveTagResult{Name: result.Name}, nil
+	return &StagingRemoveTagResult{Name: result.Name, Skipped: result.Skipped, Unstaged: result.Unstaged}, nil
 }
 
 // StagingCancelAddTag cancels a staged tag addition (removes from Add only).

@@ -977,10 +977,26 @@ export class StagingAddResult {
 export class StagingAddTagResult {
     "name": string;
 
+    /**
+     * Skipped is true when the change has no effect, so it is not staged.
+     */
+    "skipped": boolean;
+
+    /**
+     * Unstaged is true when that took back an earlier staged change.
+     */
+    "unstaged": boolean;
+
     /** Creates a new StagingAddTagResult instance. */
     constructor($$source: Partial<StagingAddTagResult> = {}) {
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = false;
+        }
+        if (!("unstaged" in $$source)) {
+            this["unstaged"] = false;
         }
 
         Object.assign(this, $$source);
@@ -1235,10 +1251,18 @@ export class StagingCheckStatusResult {
 export class StagingDeleteResult {
     "name": string;
 
+    /**
+     * Unstaged is true when a staged create was taken back instead.
+     */
+    "unstaged": boolean;
+
     /** Creates a new StagingDeleteResult instance. */
     constructor($$source: Partial<StagingDeleteResult> = {}) {
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("unstaged" in $$source)) {
+            this["unstaged"] = false;
         }
 
         Object.assign(this, $$source);
@@ -1415,10 +1439,26 @@ export class StagingDiffTagEntry {
 export class StagingEditResult {
     "name": string;
 
+    /**
+     * Skipped is true when the change has no effect, so it is not staged.
+     */
+    "skipped": boolean;
+
+    /**
+     * Unstaged is true when that took back an earlier staged change.
+     */
+    "unstaged": boolean;
+
     /** Creates a new StagingEditResult instance. */
     constructor($$source: Partial<StagingEditResult> = {}) {
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = false;
+        }
+        if (!("unstaged" in $$source)) {
+            this["unstaged"] = false;
         }
 
         Object.assign(this, $$source);
@@ -1559,6 +1599,12 @@ export class StagingExportResult {
     "entryCount": number;
     "tagCount": number;
 
+    /**
+     * ClearError says why some or all of the changes are still staged although
+     * they were to be cleared; empty when that worked.
+     */
+    "clearError"?: string;
+
     /** Creates a new StagingExportResult instance. */
     constructor($$source: Partial<StagingExportResult> = {}) {
         if (!("entryCount" in $$source)) {
@@ -1658,10 +1704,26 @@ export class StagingMetadataChange {
 export class StagingRemoveTagResult {
     "name": string;
 
+    /**
+     * Skipped is true when the change has no effect, so it is not staged.
+     */
+    "skipped": boolean;
+
+    /**
+     * Unstaged is true when that took back an earlier staged change.
+     */
+    "unstaged": boolean;
+
     /** Creates a new StagingRemoveTagResult instance. */
     constructor($$source: Partial<StagingRemoveTagResult> = {}) {
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = false;
+        }
+        if (!("unstaged" in $$source)) {
+            this["unstaged"] = false;
         }
 
         Object.assign(this, $$source);

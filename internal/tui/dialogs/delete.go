@@ -454,7 +454,7 @@ func (d *deleteConfirm) renderControl(c deleteControl) string {
 // deleteStatus voices the delete outcome.
 func deleteStatus(staged bool, o data.WriteOutcome) string {
 	if o.Unstaged {
-		return "Removed the staged create — nothing left to delete."
+		return "Removed the staged create; no delete was staged."
 	}
 
 	if staged {
