@@ -11,8 +11,10 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/samber/lo"
 
 	"github.com/mpyw/suve/internal/provider/azure/appconfig/namespaces"
+	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/tui/data"
 	"github.com/mpyw/suve/internal/tui/hit"
 )
@@ -352,7 +354,7 @@ func (m *Model) entryLines(sec *section, e data.StagedDiffRow, rowIdx int) []str
 			value = m.styles.PageHint.Render("(delete)")
 		}
 
-		return []string{head + "   " + value}
+		return append([]string{head + "   " + value}, m.changeLines(e)...)
 	}
 
 	return append([]string{head}, m.diffLines(sec, e, rowIdx)...)
@@ -372,7 +374,8 @@ func (m *Model) diffLines(sec *section, e data.StagedDiffRow, rowIdx int) []stri
 	if e.Operation == operationCreate {
 		staged := firstLine(m.maskValue(e.StagedValue, secret, rowIdx))
 
-		return []string{"    " + m.styles.DiffAdded.Render("+ "+staged)}
+		// It has changes only if the resource exists by now.
+		return append([]string{"    " + m.styles.DiffAdded.Render("+ "+staged)}, m.changeLines(e)...)
 	}
 
 	remote := firstLine(m.maskDiffValue(e.RemoteValue, secret))
@@ -383,7 +386,18 @@ func (m *Model) diffLines(sec *section, e data.StagedDiffRow, rowIdx int) []stri
 		lines = append(lines, "    "+m.styles.DiffAdded.Render("+ "+staged))
 	}
 
-	return lines
+	return append(lines, m.changeLines(e)...)
+}
+
+// changeLines renders the type and description changes of an entry.
+func (m *Model) changeLines(e data.StagedDiffRow) []string {
+	return lo.Map(e.Changes, func(change staging.MetadataChange, _ int) string {
+		if change.From != "" {
+			change.From = firstLine(change.From) + " → "
+		}
+
+		return "    " + m.styles.FieldLabel.Render(change.Name+":") + " " + change.From + firstLine(change.To)
+	})
 }
 
 // tagLine renders one tag-change row: cursor, "tags", the item name, the change,

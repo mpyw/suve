@@ -232,6 +232,9 @@
                 <pre class="entry-value">{rowSecret ? maskValue(entry.stagedValue) : entry.stagedValue}</pre>
               {/if}
             {/if}
+            {#each entry.changes ?? [] as change}
+              <div class="entry-change">{change.name}: {change.from ? `${change.from} → ` : ''}{change.to}</div>
+            {/each}
           {/if}
         </li>
       {/each}
@@ -458,6 +461,12 @@
     color: #a5d6a7;
     white-space: pre-wrap;
     word-break: break-all;
+  }
+
+  .entry-change {
+    margin-top: 6px;
+    font-size: 13px;
+    white-space: pre-wrap;
   }
 
   .entry-value-delete {

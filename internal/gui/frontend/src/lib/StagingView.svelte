@@ -251,8 +251,9 @@
     modalLoading = true;
     modalError = '';
     try {
-      // The form shows the staged value, which keeps its own conflict base.
-      await StagingEdit(editService, editName, editValue, editNamespace, '');
+      // The form shows the staged value, which keeps its own conflict base, type
+      // and description.
+      await StagingEdit(editService, editName, editValue, editNamespace, '', '', '');
       showEditModal = false;
       await loadStatus();
     } catch (e) {

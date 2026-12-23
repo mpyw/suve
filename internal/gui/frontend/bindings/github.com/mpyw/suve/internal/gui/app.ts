@@ -338,10 +338,11 @@ export function SelectScope(sel: $models.ScopeSelection): $CancellablePromise<vo
  * per-(store, namespace), so aligning the scope here keeps the staged create in
  * the same namespace it is applied to (#431). It must name a single concrete
  * namespace — a filter value (`*` / `,`-list) is rejected. It is ignored for the
- * secret service and for non-App-Configuration providers.
+ * secret service and for non-App-Configuration providers. paramType and
+ * description are those of ParamSet; empty means none.
  */
-export function StagingAdd(service: string, name: string, value: string, $namespace: string): $CancellablePromise<$models.StagingAddResult | null> {
-    return $Call.ByID(881963204, service, name, value, $namespace).then(($result: any) => {
+export function StagingAdd(service: string, name: string, value: string, $namespace: string, paramType: string, description: string): $CancellablePromise<$models.StagingAddResult | null> {
+    return $Call.ByID(881963204, service, name, value, $namespace, paramType, description).then(($result: any) => {
         return $$createType37($result);
     });
 }
@@ -436,10 +437,11 @@ export function StagingDiff(service: string, name: string): $CancellablePromise<
  * the Azure App Configuration namespace of the setting (empty for the
  * null/default namespace and every other provider). baseModifiedAt is the
  * BaseModifiedAt of the show result the user edited, or empty when the form showed
- * a staged value; a write made after it is a conflict on apply.
+ * a staged value; a write made after it is a conflict on apply. An empty paramType
+ * or description keeps the staged one, or else the current one.
  */
-export function StagingEdit(service: string, name: string, value: string, $namespace: string, baseModifiedAt: string): $CancellablePromise<$models.StagingEditResult | null> {
-    return $Call.ByID(2042282081, service, name, value, $namespace, baseModifiedAt).then(($result: any) => {
+export function StagingEdit(service: string, name: string, value: string, $namespace: string, baseModifiedAt: string, paramType: string, description: string): $CancellablePromise<$models.StagingEditResult | null> {
+    return $Call.ByID(2042282081, service, name, value, $namespace, baseModifiedAt, paramType, description).then(($result: any) => {
         return $$createType53($result);
     });
 }

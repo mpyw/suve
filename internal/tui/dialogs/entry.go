@@ -118,6 +118,8 @@ type entryForm struct {
 	initNamespace   string
 	initValue       string
 	initDescription string
+	// initValueType is the type the form was opened with (see submit).
+	initValueType string
 	// armed records that a first Esc on a dirty form has shown the discard notice;
 	// a second consecutive Esc then discards. Any other key resets it.
 	armed bool
@@ -174,6 +176,7 @@ func NewEntryForm(in EntryFormInput) (Model, tea.Cmd) {
 		initNamespace:   in.Namespace,
 		initValue:       in.Value,
 		initDescription: in.Description,
+		initValueType:   defaultEntryTypeLabel(svcCap, in.TypeLabel),
 	}
 
 	cmd := d.rebuildForm()
@@ -566,6 +569,19 @@ func (d *entryForm) submit() tea.Cmd {
 	}
 
 	value, description := d.value, d.description
+
+	// The form shows the remote type and description. Staging them untouched would
+	// replace staged ones, or undo what somebody else changes before the apply.
+	if d.edit && staged {
+		if valueType == d.initValueType {
+			valueType = ""
+		}
+
+		if description == d.initDescription {
+			description = ""
+		}
+	}
+
 	edit, base := d.edit, d.baseModifiedAt
 	mut, ctx := d.mutator, d.ctx
 
@@ -752,7 +768,7 @@ func entryNamespaceDisplay(namespace string) string {
 func entryStatus(edit, staged bool, o data.WriteOutcome) string {
 	switch {
 	case o.Skipped:
-		return "No change — value matches the current value; nothing staged."
+		return "No change — it matches the current one; nothing staged."
 	case o.Unstaged:
 		return "Reverted to the base value — change auto-unstaged."
 	}

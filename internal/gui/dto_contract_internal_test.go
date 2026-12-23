@@ -55,7 +55,7 @@ func dtoContract() []any {
 		StagingResetResult{}, StagingAddResult{}, StagingEditResult{},
 		StagingDeleteResult{}, StagingUnstageResult{}, StagingAddTagResult{},
 		StagingRemoveTagResult{}, StagingCancelAddTagResult{}, StagingCancelRemoveTagResult{},
-		StagingDiffResult{}, StagingDiffEntry{}, StagingDiffTagEntry{},
+		StagingDiffResult{}, StagingDiffEntry{}, StagingMetadataChange{}, StagingDiffTagEntry{},
 		StagingCheckStatusResult{}, StagingExportResult{}, StagingImportResult{},
 		StagingEnvelopeInfoResult{},
 	}

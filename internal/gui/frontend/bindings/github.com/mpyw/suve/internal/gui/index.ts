@@ -49,6 +49,7 @@ export {
     StagingEnvelopeInfoResult,
     StagingExportResult,
     StagingImportResult,
+    StagingMetadataChange,
     StagingRemoveTagResult,
     StagingResetResult,
     StagingStatusResult,

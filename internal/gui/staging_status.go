@@ -185,8 +185,11 @@ func (a *App) StagingDiff(service string, name string) (*StagingDiffResult, erro
 			RemoteIdentifier: e.RemoteIdentifier,
 			StagedValue:      e.StagedValue,
 			Description:      e.Description,
-			Warning:          e.Warning,
-			Secret:           e.Secret,
+			Changes: lo.Map(e.Changes, func(c staging.MetadataChange, _ int) StagingMetadataChange {
+				return StagingMetadataChange(c)
+			}),
+			Warning: e.Warning,
+			Secret:  e.Secret,
 		}
 	})
 

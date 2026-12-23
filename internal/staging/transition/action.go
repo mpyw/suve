@@ -21,6 +21,9 @@ func (EntryActionAdd) isEntryAction() {}
 // EntryActionEdit represents editing an existing entry (update operation).
 type EntryActionEdit struct {
 	Value string
+	// MetadataChanged is true when the edit also changes the type or the
+	// description. It is then a change even if the value is the current one.
+	MetadataChanged bool
 }
 
 func (EntryActionEdit) isEntryAction() {}

@@ -30,8 +30,8 @@ stateDiagram-v2
     [*] --> NotStaged
 
     NotStaged --> Create: add (resource NOT on remote)
-    NotStaged --> Update: edit (value != remote)
-    NotStaged --> NotStaged: edit (value = remote) [auto-skip]
+    NotStaged --> Update: edit (differs from remote)
+    NotStaged --> NotStaged: edit (same as remote) [auto-skip]
     NotStaged --> Delete: delete (resource on remote)
 
     Create --> Create: add (update draft)
@@ -39,8 +39,8 @@ stateDiagram-v2
     Create --> NotStaged: delete [also unstage tags]
     Create --> NotStaged: reset [also unstage tags]
 
-    Update --> Update: edit (value != remote)
-    Update --> NotStaged: edit (value = remote) [auto-unstage]
+    Update --> Update: edit (differs from remote)
+    Update --> NotStaged: edit (same as remote) [auto-unstage]
     Update --> Delete: delete
     Update --> NotStaged: reset [also unstage tags]
 
@@ -66,8 +66,8 @@ stateDiagram-v2
 |---------------|--------|-----------|-----------|-------|
 | NotStaged | `add` | resource NOT on remote | Create | Stage new resource |
 | NotStaged | `add` | resource on remote | **ERROR** | Use `edit` instead |
-| NotStaged | `edit` | value != remote | Update | Stage modification |
-| NotStaged | `edit` | value = remote | NotStaged | Auto-skip (no change needed) |
+| NotStaged | `edit` | differs from remote | Update | Stage modification |
+| NotStaged | `edit` | same as remote | NotStaged | Auto-skip (no change needed) |
 | NotStaged | `delete` | resource on remote | Delete | Stage deletion |
 | NotStaged | `delete` | resource NOT on remote | **ERROR** | Resource doesn't exist |
 | NotStaged | `tag/untag` | resource NOT on remote | **ERROR** | Resource doesn't exist |
@@ -76,8 +76,8 @@ stateDiagram-v2
 | Create | `delete` | - | NotStaged | Unstage + discard tags |
 | Create | `reset` | - | NotStaged | Unstage + discard tags |
 | Create | `tag/untag` | - | HasChanges | Tags apply on resource creation |
-| Update | `edit` | value != remote | Update | Update draft value |
-| Update | `edit` | value = remote | NotStaged | Auto-unstage (reverted) |
+| Update | `edit` | differs from remote | Update | Update draft value |
+| Update | `edit` | same as remote | NotStaged | Auto-unstage (reverted) |
 | Update | `delete` | - | Delete | Convert to delete |
 | Update | `reset` | - | NotStaged | Unstage + discard tags |
 | Delete | `edit` | - | **ERROR** | Must reset first |
@@ -88,7 +88,7 @@ stateDiagram-v2
 ### Special Behaviors
 
 #### Auto-Skip
-When editing a resource that is not staged, if the new value matches the current remote value, the operation is skipped entirely (no staging occurs).
+When editing a resource that is not staged, if the new value, type and description match the current remote ones, the operation is skipped entirely (no staging occurs).
 
 ```
 remote value: "foo"
@@ -96,7 +96,7 @@ remote value: "foo"
 ```
 
 #### Auto-Unstage
-When editing a staged resource, if the new value matches the current remote value, the resource is automatically unstaged.
+When editing a staged resource, if the new value, type and description match the current remote ones, the resource is automatically unstaged.
 
 ```
 remote value: "foo"
@@ -104,8 +104,18 @@ remote value: "foo"
 -> edit "foo" -> Unstaged (reverted to remote)
 ```
 
+#### Changing Only the Type or the Description
+An edit that keeps the value but gives another type or description is a change: it is staged, `diff` shows it, and it is not unstaged automatically. A type or description that could not be read counts as different.
+
+```
+remote value: "foo" (String)
+-> edit "foo" --secure -> Update staged (type="SecureString")
+-> diff                -> Type: String → SecureString
+-> edit "foo"          -> Update staged (the staged type is kept)
+```
+
 #### Kept Staged Options
-When `add` or `edit` re-stages an entry that is already staged, a value type (`--secure`/`--type`) or `--description` the command does not give keeps its staged value. Only an option given again replaces it, so an empty description cannot clear a staged one; reset the entry instead (this also drops its staged tags). A GUI re-edit never passes these options, so it keeps them. An entry that is unstaged (by `reset`, or by an `edit` back to the remote value) loses them.
+When `add` or `edit` re-stages an entry that is already staged, a value type (`--secure`/`--type`) or `--description` the command does not give keeps its staged value. Only an option given again replaces it, so an empty description cannot clear a staged one; reset the entry instead (this also drops its staged tags). The edit forms of the GUI and TUI pass a type or description only when you change it in the form. The create forms always pass what they show. An entry that is unstaged (by `reset`, or by an `edit` back to the remote value) loses them.
 
 ```
 -> edit /app/config v1 --description "new desc" -> Update staged (description="new desc")

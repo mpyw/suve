@@ -36,7 +36,7 @@ type EditInput struct {
 // EditOutput holds the result of the edit use case.
 type EditOutput struct {
 	Name     string
-	Skipped  bool // True if the edit was skipped because value matches the remote value
+	Skipped  bool // True if the edit was skipped because it changes nothing in the remote
 	Unstaged bool // True if the entry was auto-unstaged
 }
 
@@ -78,6 +78,8 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 	// Determine if we need to fetch from the remote store
 	var currentValue *string
 
+	var currentMetadata staging.Metadata
+
 	var remoteBaseModifiedAt *time.Time
 
 	if stagedEntry != nil && stagedEntry.Operation == staging.OperationCreate {
@@ -88,7 +90,7 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 		// Not staged or staged as Update/Delete → fetch from the remote store
 		var err error
 
-		currentValue, remoteBaseModifiedAt, err = u.fetchCurrentState(ctx, key.Name)
+		currentValue, currentMetadata, remoteBaseModifiedAt, err = u.fetchCurrentState(ctx, key.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +119,7 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 	}
 
 	// Likewise keep a previously staged description when the caller gives none
-	// (an edit without --description, or any GUI/TUI re-edit), so a pending
+	// (an edit without --description, or a form where it was not touched), so a pending
 	// description change is never silently dropped.
 	description := lo.EmptyableToPtr(input.Description)
 	if description == nil && stagedEntry != nil {
@@ -135,7 +137,12 @@ func (u *EditUseCase) Execute(ctx context.Context, input EditInput) (*EditOutput
 	executor := transition.NewExecutor(u.Store)
 	_, wasNotStaged := entryState.StagedState.(transition.EntryStagedStateNotStaged)
 
-	result, err := executor.ExecuteEntry(ctx, service, key, entryState, transition.EntryActionEdit{Value: input.Value}, opts)
+	action := transition.EntryActionEdit{
+		Value:           input.Value,
+		MetadataChanged: len(staging.Entry{ValueType: valueType, Description: description}.MetadataChanges(currentMetadata)) > 0,
+	}
+
+	result, err := executor.ExecuteEntry(ctx, service, key, entryState, action, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -182,11 +189,11 @@ func (u *EditUseCase) buildEntryState(stagedEntry *staging.Entry, currentRemoteV
 	return state, baseModifiedAt
 }
 
-// fetchCurrentState fetches the current remote value and last modified time.
-func (u *EditUseCase) fetchCurrentState(ctx context.Context, name string) (*string, *time.Time, error) {
+// fetchCurrentState fetches the current remote value, metadata and last modified time.
+func (u *EditUseCase) fetchCurrentState(ctx context.Context, name string) (*string, staging.Metadata, *time.Time, error) {
 	result, err := u.Strategy.FetchCurrentValue(ctx, name)
 	if err != nil {
-		return nil, nil, err
+		return nil, staging.Metadata{}, nil, err
 	}
 
 	// Always use the value pointer - empty string is a valid remote value
@@ -197,5 +204,5 @@ func (u *EditUseCase) fetchCurrentState(ctx context.Context, name string) (*stri
 		baseModifiedAt = &result.LastModified
 	}
 
-	return currentValue, baseModifiedAt, nil
+	return currentValue, result.Metadata, baseModifiedAt, nil
 }

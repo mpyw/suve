@@ -20,7 +20,9 @@ import (
 
 	"github.com/mpyw/suve/internal/cli/confirm"
 	"github.com/mpyw/suve/internal/cli/editor"
+	"github.com/mpyw/suve/internal/domain"
 	"github.com/mpyw/suve/internal/provider"
+	"github.com/mpyw/suve/internal/provider/providermock"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store/testutil"
 	stagingusecase "github.com/mpyw/suve/internal/usecase/staging"
@@ -765,6 +767,13 @@ func TestEditRunner_RoundTripLossless(t *testing.T) {
 
 	_, err = store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config", Namespace: ""})
 	require.ErrorIs(t, err, staging.ErrNotStaged, "a lossless no-op edit must not stage anything")
+
+	// A new description is a change (#1151).
+	require.NoError(t, r.run(t.Context(), editOptions{name: "/app/config", description: "new"}))
+
+	entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"})
+	require.NoError(t, err)
+	assert.Equal(t, "new", lo.FromPtr(entry.Description))
 }
 
 func TestEditRunner_Run(t *testing.T) {
@@ -1595,6 +1604,34 @@ func TestRunners_DeleteOptions(t *testing.T) {
 
 func TestDiffRunner_OutputMetadata(t *testing.T) {
 	t.Parallel()
+
+	t.Run("only the metadata differs", func(t *testing.T) {
+		t.Parallel()
+
+		store := testutil.NewMockStore()
+		_ = store.StageEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, staging.Entry{
+			Operation: staging.OperationUpdate, Value: new("{}"), ValueType: domain.ValueTypeSecret, Description: new("new"),
+		})
+
+		var stdout, stderr bytes.Buffer
+
+		r := &diffRunner{
+			useCase: &stagingusecase.DiffUseCase{
+				Strategy: staging.NewAWSParamStrategy(&providermock.Store{
+					GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) {
+						return &domain.Entry{Name: "/app/config", Value: "{}", Type: domain.ValueTypePlaintext}, nil
+					},
+				}),
+				Store: store,
+			},
+			stdout: &stdout,
+			stderr: &stderr,
+		}
+
+		require.NoError(t, r.run(t.Context(), diffOptions{name: "/app/config", parseJSON: true}))
+		assert.Equal(t, "/app/config (same value)\nType: String → SecureString\nDescription: new\n", stdout.String())
+		assert.Empty(t, stderr.String())
+	})
 
 	t.Run("diff with description", func(t *testing.T) {
 		t.Parallel()

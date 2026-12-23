@@ -86,7 +86,7 @@ func (r *editRunner) run(ctx context.Context, opts editOptions) error {
 	// reports a value equal to the remote one as skipped. Only an unchanged
 	// editor result is a no-op here.
 	edited := !opts.valueFromStdin && !opts.hasValue
-	if edited && newValue == baseline.Value {
+	if edited && newValue == baseline.Value && opts.description == "" && opts.valueType == "" {
 		output.Info(r.stdout, "No changes made.")
 
 		return nil

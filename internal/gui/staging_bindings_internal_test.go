@@ -98,7 +98,7 @@ func TestApp_StagingAdd(t *testing.T) {
 	t.Run("param create", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		res, err := app.StagingAdd("param", "/app/new", "fresh", "")
+		res, err := app.StagingAdd("param", "/app/new", "fresh", "", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "/app/new", res.Name)
 
@@ -114,7 +114,7 @@ func TestApp_StagingAdd(t *testing.T) {
 	t.Run("secret create", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingSecretStore())
 
-		res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "")
+		res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "new-secret", res.Name)
 
@@ -128,7 +128,7 @@ func TestApp_StagingAdd(t *testing.T) {
 	t.Run("invalid service", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingAdd("bogus", "/x", "v", "")
+		_, err := app.StagingAdd("bogus", "/x", "v", "", "", "")
 		assert.ErrorIs(t, err, errInvalidService)
 	})
 }
@@ -142,7 +142,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("param update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		res, err := app.StagingEdit("param", "/app/config", "changed", "", "")
+		res, err := app.StagingEdit("param", "/app/config", "changed", "", "", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "/app/config", res.Name)
 
@@ -157,7 +157,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("secret update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingSecretStore())
 
-		res, err := app.StagingEdit("secret", "my-secret", "rotated", "", "")
+		res, err := app.StagingEdit("secret", "my-secret", "rotated", "", "", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "my-secret", res.Name)
 
@@ -170,7 +170,7 @@ func TestApp_StagingEdit(t *testing.T) {
 	t.Run("invalid service", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("bogus", "/x", "v", "", "")
+		_, err := app.StagingEdit("bogus", "/x", "v", "", "", "", "")
 		assert.ErrorIs(t, err, errInvalidService)
 	})
 }
@@ -272,7 +272,7 @@ func TestApp_StagingDiff(t *testing.T) {
 	t.Run("param diff of a staged update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("param", "/app/config", "changed", "", "")
+		_, err := app.StagingEdit("param", "/app/config", "changed", "", "", "", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("param", "/app/config")
@@ -287,7 +287,7 @@ func TestApp_StagingDiff(t *testing.T) {
 	t.Run("secret diff of a staged update", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingSecretStore())
 
-		_, err := app.StagingEdit("secret", "my-secret", "rotated", "", "")
+		_, err := app.StagingEdit("secret", "my-secret", "rotated", "", "", "", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("secret", "my-secret")
@@ -328,7 +328,7 @@ func TestApp_StagingWriteBindings_AzureAppConfig(t *testing.T) {
 	t.Run("add stages under the concrete namespace", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, azureScope, stagingExistingParamStore())
 
-		res, err := app.StagingAdd("param", "app/flag", "on", "dev")
+		res, err := app.StagingAdd("param", "app/flag", "on", "dev", "", "")
 		require.NoError(t, err)
 		assert.Equal(t, "app/flag", res.Name)
 
@@ -357,7 +357,7 @@ func TestApp_StagingWriteBindings_AzureAppConfig(t *testing.T) {
 	t.Run("add rejects a filter-shaped namespace", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, azureScope, stagingExistingParamStore())
 
-		_, err := app.StagingAdd("param", "app/flag", "on", "*")
+		_, err := app.StagingAdd("param", "app/flag", "on", "*", "", "")
 		require.Error(t, err, "a `*` namespace names all namespaces and must be rejected")
 	})
 
@@ -371,7 +371,7 @@ func TestApp_StagingWriteBindings_AzureAppConfig(t *testing.T) {
 	t.Run("diff resolves the App Config param strategy", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, azureScope, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("param", "app/existing", "changed", "dev", "")
+		_, err := app.StagingEdit("param", "app/existing", "changed", "dev", "", "", "")
 		require.NoError(t, err)
 
 		diff, err := app.StagingDiff("param", "app/existing")
@@ -391,7 +391,7 @@ func TestApp_StagingWriteBindings_AzureKeyVault(t *testing.T) {
 	azureScope := provider.Scope{Provider: provider.ProviderAzure, VaultName: "my-vault"}
 	app := setupStagingWriteBindingApp(t, azureScope, stagingExistingSecretStore())
 
-	res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "")
+	res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, "new-secret", res.Name)
 
@@ -410,7 +410,7 @@ func TestApp_StagingWriteBindings_GoogleCloud(t *testing.T) {
 	gcloudScope := provider.Scope{Provider: provider.ProviderGoogleCloud}
 	app := setupStagingWriteBindingApp(t, gcloudScope, stagingExistingSecretStore())
 
-	res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "")
+	res, err := app.StagingAdd("secret", "new-secret", "s3cr3t", "", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, "new-secret", res.Name)
 
@@ -617,7 +617,7 @@ func TestApp_StagingEdit_ShownBase(t *testing.T) {
 
 			modified = modified.Add(time.Nanosecond)
 
-			_, err := app.StagingEdit(service, "item", "mine", "", base)
+			_, err := app.StagingEdit(service, "item", "mine", "", base, "", "")
 			require.NoError(t, err)
 
 			result, err := app.StagingApply(service, false)
@@ -629,7 +629,30 @@ func TestApp_StagingEdit_ShownBase(t *testing.T) {
 	t.Run("invalid time", func(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingExistingParamStore())
 
-		_, err := app.StagingEdit("param", "item", "mine", "", "yesterday")
+		_, err := app.StagingEdit("param", "item", "mine", "", "yesterday", "", "")
 		require.ErrorContains(t, err, "invalid base modified time")
 	})
+}
+
+// TestApp_StagingMetadata guards #1151: the form's type and description are staged,
+// and the review shows what they change.
+func TestApp_StagingMetadata(t *testing.T) {
+	t.Parallel()
+
+	app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, &providermock.Store{
+		GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) {
+			return &domain.Entry{Name: "/app/config", Value: "v", Type: domain.ValueTypePlaintext, Description: "old"}, nil
+		},
+	})
+
+	_, err := app.StagingEdit("param", "/app/config", "v", "", "", "SecureString", "new")
+	require.NoError(t, err)
+
+	diff, err := app.StagingDiff("param", "")
+	require.NoError(t, err)
+	require.Len(t, diff.Entries, 1)
+	assert.Equal(t, []StagingMetadataChange{
+		{Name: "Type", From: "String", To: "SecureString"}, {Name: "Description", From: "old", To: "new"},
+	}, diff.Entries[0].Changes)
+	assert.True(t, diff.Entries[0].Secret, "the staged value is a secret already")
 }

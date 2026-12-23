@@ -20,6 +20,7 @@
 //   while an editor is open is outside this model; edit_base_test.go covers it.
 fsl 5
 spec StageLifecycle {
+  // A value together with its type and description: a change of any is a change.
   type Value = 0..1
   enum Entry { NotStaged, Create, Update, Delete }
   enum Tag { NoTag, SetTag, UnsetTag }

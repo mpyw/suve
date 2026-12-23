@@ -7,9 +7,13 @@
 package staging
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/samber/lo"
 
+	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/tui/components"
 	"github.com/mpyw/suve/internal/tui/data"
 	"github.com/mpyw/suve/internal/tui/nav"
@@ -318,10 +322,13 @@ func (m *Model) tagSelected() tea.Cmd {
 func (m *Model) openDetail(row rowRef) tea.Cmd {
 	sec := m.sections[row.section]
 
+	// The page compares values only, so the label names what else changes.
+	labels := lo.Map(row.entry.Changes, func(c staging.MetadataChange, _ int) string { return ", new " + strings.ToLower(c.Name) })
+
 	req := nav.OpenStagingDetail{
 		Title:    row.entry.Name,
 		OldLabel: "remote",
-		NewLabel: "staged",
+		NewLabel: "staged" + strings.Join(labels, ""),
 		OldValue: row.entry.RemoteValue,
 		NewValue: row.entry.StagedValue,
 		// A SecureString param row is secret even in a non-secret section (#677).
