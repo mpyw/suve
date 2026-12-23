@@ -155,11 +155,16 @@ func (r *globalApplyRunner) run(ctx context.Context) error {
 
 	if len(result.Conflicts) > 0 {
 		for _, c := range result.Conflicts {
-			output.Warning(r.stderr, "conflict detected for %s (%s): %s was modified after staging",
-				c.Key.Label(), c.ServiceName, r.providerLabel)
+			output.Warning(r.stderr, "conflict detected for %s (%s): %s",
+				c.Key.Label(), c.ServiceName, applyConflictReason(c.ApplyConflict, r.providerLabel))
 		}
 
-		return fmt.Errorf("apply rejected: %d conflict(s) detected (use --ignore-conflicts to force)", len(result.Conflicts))
+		force := " (use --ignore-conflicts to force)"
+		if lo.EveryBy(result.Conflicts, func(c stagingusecase.GlobalApplyConflict) bool { return c.Hint() != "" }) {
+			force = "" // It would not help
+		}
+
+		return fmt.Errorf("apply rejected: %d conflict(s) detected%s", len(result.Conflicts), force)
 	}
 
 	for _, svc := range result.Services {

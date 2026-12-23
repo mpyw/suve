@@ -284,6 +284,35 @@ func TestApply_ScrollThenDismissReloads(t *testing.T) {
 	assert.Contains(t, done.Status, "Applied", "the outcome is still voiced")
 }
 
+// TestApply_ConflictHint guards #1150: a conflict that "Ignore conflicts" cannot
+// solve shows its own way out, not the re-apply.
+func TestApply_ConflictHint(t *testing.T) {
+	t.Parallel()
+
+	svc := &stubStaging{
+		service: "param", label: "Param",
+		conflict: data.StagingApplyResult{
+			ServiceLabel: "Param", Conflicts: []data.StagingConflict{{Label: "/app/new", Hint: "reset it, then edit it"}},
+		},
+	}
+
+	d := NewApply(ApplyInput{
+		Ctx: context.Background(), Targets: []data.StagingService{svc},
+		TargetLine: "aws", Title: "Apply staged changes — Param", EntryCount: 1, Styles: styles.New(),
+	})
+
+	d, _ = d.Update(pressDown())
+	d, cmd := d.Update(pressEnter())
+	d = drive(t, d, cmd)
+
+	assert.Contains(t, d.View(), "reset it, then edit it")
+	assert.NotContains(t, d.View(), "Ignore conflicts")
+
+	summarized, ok := d.(interface{ summary() string })
+	require.True(t, ok)
+	assert.Equal(t, "Apply rejected: 1 conflict(s).", summarized.summary())
+}
+
 // TestApply_ConflictThenIgnoreReapply pins the conflict → re-apply path: the
 // first apply is rejected with a conflict, and re-applying with "Ignore
 // conflicts" enabled overwrites and succeeds.
@@ -292,7 +321,7 @@ func TestApply_ConflictThenIgnoreReapply(t *testing.T) {
 
 	svc := &stubStaging{
 		service: "param", label: "Param",
-		conflict: data.StagingApplyResult{ServiceLabel: "Param", Conflicts: []string{"/app/api/REDIS_URL"}},
+		conflict: data.StagingApplyResult{ServiceLabel: "Param", Conflicts: []data.StagingConflict{{Label: "/app/api/REDIS_URL"}}},
 		result:   data.StagingApplyResult{ServiceLabel: "Param", Entries: []data.ApplyEntryResult{{Name: "/app/api/REDIS_URL", Status: "updated"}}},
 	}
 

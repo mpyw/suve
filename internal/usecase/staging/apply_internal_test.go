@@ -260,7 +260,7 @@ func TestApplyUseCase_Execute_ConflictDetection(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "conflict")
 	assert.Len(t, output.Conflicts, 1)
-	assert.Equal(t, staging.EntryKey{Name: "/app/conflict"}, output.Conflicts[0])
+	assert.Equal(t, staging.EntryKey{Name: "/app/conflict"}, output.Conflicts[0].Key)
 }
 
 func TestApplyUseCase_Execute_ListError(t *testing.T) {
@@ -550,7 +550,7 @@ func TestApplyUseCase_Execute_TagConflictDetection(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "conflict")
 	assert.Len(t, output.Conflicts, 1)
-	assert.Equal(t, staging.EntryKey{Name: "/app/config"}, output.Conflicts[0])
+	assert.Equal(t, staging.EntryKey{Name: "/app/config"}, output.Conflicts[0].Key)
 
 	// The tag must NOT be applied or unstaged when a conflict is detected.
 	assert.Equal(t, 0, output.TagSucceeded)

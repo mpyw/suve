@@ -140,7 +140,7 @@ func (a *App) stagingApplyUseCase(sc provider.Scope, service string) (*stagingus
 func newStagingApplyAllResult(result *stagingusecase.GlobalApplyOutput) *StagingApplyResult {
 	output := &StagingApplyResult{
 		Conflicts: lo.Map(result.Conflicts, func(c stagingusecase.GlobalApplyConflict, _ int) string {
-			return c.ServiceName + ": " + c.Key.Label()
+			return c.ServiceName + ": " + stagingApplyConflict(c.ApplyConflict)
 		}),
 	}
 
@@ -157,6 +157,15 @@ func newStagingApplyAllResult(result *stagingusecase.GlobalApplyOutput) *Staging
 	return output
 }
 
+// stagingApplyConflict renders a conflict, with the way out when it needs one.
+func stagingApplyConflict(c stagingusecase.ApplyConflict) string {
+	if hint := c.Hint(); hint != "" {
+		return c.Key.Label() + ": " + hint
+	}
+
+	return c.Key.Label()
+}
+
 // newStagingApplyResult maps the apply use case's output into the frontend DTO.
 // A post-apply unstage failure (UnstageError: the cloud write succeeded but the
 // entry/tag could not be cleared from staging) is carried through so the
@@ -164,7 +173,7 @@ func newStagingApplyAllResult(result *stagingusecase.GlobalApplyOutput) *Staging
 func newStagingApplyResult(result *stagingusecase.ApplyOutput) *StagingApplyResult {
 	// Render each conflict's EntryKey with its namespace badge (bare name for the
 	// empty/default namespace, so AWS/GCloud/Key Vault output is unchanged).
-	conflicts := lo.Map(result.Conflicts, func(key staging.EntryKey, _ int) string { return key.Label() })
+	conflicts := lo.Map(result.Conflicts, func(c stagingusecase.ApplyConflict, _ int) string { return stagingApplyConflict(c) })
 
 	output := &StagingApplyResult{
 		ServiceName:    result.ServiceName,

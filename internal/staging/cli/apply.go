@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -140,8 +141,8 @@ func (r *applyRunner) run(ctx context.Context, opts applyOptions) error {
 
 	// Output conflicts if any. result.Conflicts is already sorted by (name,
 	// namespace); render each with the namespace badge (bare name when empty).
-	for _, key := range result.Conflicts {
-		output.Warning(r.stderr, "conflict detected for %s: %s was modified after staging", key.Label(), remoteName(r.providerLabel))
+	for _, c := range result.Conflicts {
+		output.Warning(r.stderr, "conflict detected for %s: %s", c.Key.Label(), applyConflictReason(c, remoteName(r.providerLabel)))
 	}
 
 	// Handle "nothing staged" case
@@ -202,6 +203,13 @@ func (r *applyRunner) run(ctx context.Context, opts applyOptions) error {
 
 	// Return the original error if any (e.g., from conflict detection or failures)
 	return err
+}
+
+// applyConflictReason says what happened to a conflicting item.
+//
+//declscope:shared // global_apply.go reports conflicts with it
+func applyConflictReason(c stagingusecase.ApplyConflict, remote string) string {
+	return cmp.Or(c.Hint(), remote+" was modified after staging")
 }
 
 // formatTagApplySummary formats a tag apply result as a summary string.

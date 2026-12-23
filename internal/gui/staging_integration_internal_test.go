@@ -1390,7 +1390,10 @@ func TestNewStagingApplyResult_KeepsEachNamespace(t *testing.T) {
 			{Name: "/app/config", AddTags: map[string]string{"env": "dev"}},
 			{Name: "/app/config", Namespace: "prod", AddTags: map[string]string{"env": "prod"}},
 		},
-		Conflicts: []staging.EntryKey{{Name: "/app/other"}, {Name: "/app/other", Namespace: "prod"}},
+		Conflicts: []stagingusecase.ApplyConflict{
+			{Key: staging.EntryKey{Name: "/app/other"}},
+			{Key: staging.EntryKey{Name: "/app/other", Namespace: "prod"}},
+		},
 	}
 
 	result := newStagingApplyResult(out)
