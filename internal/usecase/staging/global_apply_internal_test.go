@@ -126,3 +126,89 @@ func TestGlobalApplyUseCase_ProbeErrorBlocksEveryService(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, output.Succeeded)
 }
+
+// newGlobalApplyStore stages one value and one tag change in both services.
+func newGlobalApplyStore() *testutil.MockStore {
+	store := testutil.NewMockStore()
+	key := staging.EntryKey{Name: "item"}
+
+	for _, svc := range []staging.Service{staging.ServiceParam, staging.ServiceSecret} {
+		store.AddEntry(svc, key, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+		store.AddTag(svc, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+	}
+
+	return store
+}
+
+// TestGlobalApplyUseCase_CountsEveryService checks the totals over two services
+// that both have results of the same kind.
+func TestGlobalApplyUseCase_CountsEveryService(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		err               error
+		succeeded, failed int
+	}{
+		"all succeed": {succeeded: 4},
+		// The tags of a failed value are held back, which counts as failed too.
+		"all fail": {err: errors.New("denied"), failed: 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := newGlobalApplyStore()
+			param, secret := doublesNewMockApplyStrategy(), newGlobalApplySecretStrategy()
+
+			if tt.err != nil {
+				param.applyErrors["item"], secret.applyErrors["item"] = tt.err, tt.err
+			}
+
+			output, err := (&GlobalApplyUseCase{Services: []*ApplyUseCase{
+				{Strategy: param, Store: store}, {Strategy: secret, Store: store},
+			}}).Execute(t.Context(), GlobalApplyInput{})
+			assert.Equal(t, tt.err != nil, err != nil)
+			assert.Equal(t, tt.succeeded, output.Succeeded)
+			assert.Equal(t, tt.failed, output.Failed)
+		})
+	}
+}
+
+// TestGlobalApplyUseCase_EmptyFirstService checks that a service with nothing
+// staged does not hide the ones after it.
+func TestGlobalApplyUseCase_EmptyFirstService(t *testing.T) {
+	t.Parallel()
+
+	store := testutil.NewMockStore()
+	doublesStageEntry(t, store, staging.ServiceSecret, "item", "v")
+
+	output, err := (&GlobalApplyUseCase{Services: []*ApplyUseCase{
+		{Strategy: doublesNewMockApplyStrategy(), Store: store},
+		{Strategy: newGlobalApplySecretStrategy(), Store: store},
+	}}).Execute(t.Context(), GlobalApplyInput{})
+	require.NoError(t, err)
+	assert.Equal(t, 1, output.Succeeded)
+}
+
+// TestGlobalApplyUseCase_ReportsEveryProbeError checks that the first service whose
+// check fails does not hide the next one.
+func TestGlobalApplyUseCase_ReportsEveryProbeError(t *testing.T) {
+	t.Parallel()
+
+	base := time.Now()
+	store := testutil.NewMockStore()
+
+	for _, svc := range []staging.Service{staging.ServiceParam, staging.ServiceSecret} {
+		store.AddEntry(svc, staging.EntryKey{Name: "item"}, staging.Entry{
+			Operation: staging.OperationUpdate, Value: new("v"), BaseModifiedAt: &base,
+		})
+	}
+
+	param, secret := doublesNewMockApplyStrategy(), newGlobalApplySecretStrategy()
+	param.fetchModifiedErr, secret.fetchModifiedErr = errors.New("param is down"), errors.New("secret is down")
+
+	_, err := (&GlobalApplyUseCase{Services: []*ApplyUseCase{
+		{Strategy: param, Store: store}, {Strategy: secret, Store: store},
+	}}).Execute(t.Context(), GlobalApplyInput{})
+	require.ErrorIs(t, err, param.fetchModifiedErr)
+	require.ErrorIs(t, err, secret.fetchModifiedErr)
+}

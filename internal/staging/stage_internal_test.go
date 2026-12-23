@@ -653,3 +653,71 @@ func TestEntryKey_Label(t *testing.T) {
 		assert.Equal(t, "/app/config [dev]", key.Label())
 	})
 }
+
+// TestState_MarshalJSON_EmptyService checks that a service without changes does not
+// hide the other one, in whatever order the map yields them.
+func TestState_MarshalJSON_EmptyService(t *testing.T) {
+	t.Parallel()
+
+	key := EntryKey{Name: "item"}
+
+	for _, svc := range []Service{ServiceParam, ServiceSecret} {
+		state := NewEmptyState()
+		state.Entries[svc][key] = Entry{Operation: OperationDelete}
+		state.Tags[svc][key] = TagEntry{Add: map[string]string{"env": "dev"}}
+
+		for range 16 {
+			raw, err := state.MarshalJSON()
+			require.NoError(t, err)
+
+			var read State
+			require.NoError(t, json.Unmarshal(raw, &read))
+			assert.Len(t, read.Entries[svc], 1)
+			assert.Len(t, read.Tags[svc], 1)
+		}
+	}
+}
+
+// TestState_Merge_TagBase checks that merged tag changes keep the earlier base: a
+// write made after either of them was staged is a conflict.
+func TestState_Merge_TagBase(t *testing.T) {
+	t.Parallel()
+
+	early := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
+	late := early.Add(time.Hour)
+
+	for name, tt := range map[string]struct{ base, incoming, want *time.Time }{
+		"incoming is later":   {base: &early, incoming: &late, want: &early},
+		"incoming is earlier": {base: &late, incoming: &early, want: &early},
+		"incoming has none":   {base: &early, want: &early},
+		"only incoming":       {incoming: &late, want: &late},
+		"neither":             {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			key := EntryKey{Name: "item"}
+			state, other := NewEmptyState(), NewEmptyState()
+			state.Tags[ServiceParam][key] = TagEntry{Add: map[string]string{"env": "dev"}, BaseModifiedAt: tt.base}
+			other.Tags[ServiceParam][key] = TagEntry{Add: map[string]string{"team": "a"}, BaseModifiedAt: tt.incoming}
+
+			state.Merge(other)
+			assert.Equal(t, tt.want, state.Tags[ServiceParam][key].BaseModifiedAt)
+		})
+	}
+}
+
+func TestState_Counts_EveryService(t *testing.T) {
+	t.Parallel()
+
+	state := NewEmptyState()
+
+	for _, svc := range []Service{ServiceParam, ServiceSecret} {
+		state.Entries[svc][EntryKey{Name: "item"}] = Entry{Operation: OperationDelete}
+		state.Tags[svc][EntryKey{Name: "other"}] = TagEntry{Add: map[string]string{"env": "dev"}}
+	}
+
+	assert.Equal(t, 2, state.EntryCount())
+	assert.Equal(t, 2, state.TagCount())
+	assert.Equal(t, 4, state.TotalCount())
+}

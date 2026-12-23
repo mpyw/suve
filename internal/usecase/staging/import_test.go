@@ -3,6 +3,8 @@ package staging
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -607,4 +609,87 @@ func TestImportUseCase_Execute_MergeDropsTagsOverWorkingDelete(t *testing.T) {
 
 	_, err = working.GetTag(t.Context(), staging.ServiceSecret, key)
 	require.ErrorIs(t, err, staging.ErrNotStaged)
+}
+
+// TestImportUseCase_ReAnchor_Several checks that a change without a base does not
+// end the walk. Maps have no order, so each side has several items.
+func TestImportUseCase_ReAnchor_Several(t *testing.T) {
+	t.Parallel()
+
+	foreign, target := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC)
+	source := staging.NewEmptyState()
+	strategy := doublesNewMockApplyStrategy()
+
+	for i := range 8 {
+		based, unbased := fmt.Sprint("/app/based", i), fmt.Sprint("/app/unbased", i)
+		strategy.lastModified[based], strategy.lastModified[unbased] = target, target
+
+		source.Entries[staging.ServiceParam][staging.EntryKey{Name: based}] = staging.Entry{
+			Operation: staging.OperationUpdate, Value: new("v"), BaseModifiedAt: new(foreign),
+		}
+		source.Entries[staging.ServiceParam][staging.EntryKey{Name: unbased}] = staging.Entry{
+			Operation: staging.OperationCreate, Value: new("v"),
+		}
+		source.Tags[staging.ServiceParam][staging.EntryKey{Name: based}] = staging.TagEntry{
+			Add: map[string]string{"env": "prod"}, BaseModifiedAt: new(foreign),
+		}
+		source.Tags[staging.ServiceParam][staging.EntryKey{Name: unbased}] = staging.TagEntry{Add: map[string]string{"env": "prod"}}
+	}
+
+	working := testutil.NewMockStore()
+	usecase := &ImportUseCase{
+		Source:   &importCannedReader{states: map[staging.Service]*staging.State{staging.ServiceParam: source}},
+		Working:  working,
+		ReAnchor: func(staging.Service, string) (staging.ApplyStrategy, error) { return strategy, nil },
+	}
+
+	_, err := usecase.Execute(t.Context(), ImportInput{Service: staging.ServiceParam, ReAnchor: true})
+	require.NoError(t, err)
+
+	entries, err := working.ListEntries(t.Context(), staging.ServiceParam)
+	require.NoError(t, err)
+	require.Len(t, entries[staging.ServiceParam], 16)
+
+	for key, entry := range entries[staging.ServiceParam] {
+		if entry.Operation == staging.OperationCreate {
+			assert.Nil(t, entry.BaseModifiedAt, key.Name)
+		} else {
+			assert.Equal(t, &target, entry.BaseModifiedAt, key.Name)
+		}
+	}
+
+	tags, err := working.ListTags(t.Context(), staging.ServiceParam)
+	require.NoError(t, err)
+	require.Len(t, tags[staging.ServiceParam], 16)
+
+	for key, tag := range tags[staging.ServiceParam] {
+		if strings.HasPrefix(key.Name, "/app/based") {
+			assert.Equal(t, &target, tag.BaseModifiedAt, key.Name)
+		} else {
+			assert.Nil(t, tag.BaseModifiedAt, key.Name)
+		}
+	}
+}
+
+// TestImportUseCase_Execute_MergeDropsDeleteTags_AmongOthers checks that the names
+// before a staged Delete do not end the search for it.
+func TestImportUseCase_Execute_MergeDropsDeleteTags_AmongOthers(t *testing.T) {
+	t.Parallel()
+
+	source := staging.NewEmptyState()
+	entries, tags := source.Entries[staging.ServiceParam], source.Tags[staging.ServiceParam]
+	entries[staging.EntryKey{Name: "/app/a"}] = staging.Entry{Operation: staging.OperationUpdate, Value: new("v")}
+	entries[staging.EntryKey{Name: "/app/b"}] = staging.Entry{Operation: staging.OperationDelete}
+	entries[staging.EntryKey{Name: "/app/c"}] = staging.Entry{Operation: staging.OperationDelete}
+	tags[staging.EntryKey{Name: "/app/c"}] = staging.TagEntry{Add: map[string]string{"env": "prod"}}
+
+	usecase := &ImportUseCase{
+		Source:  &importCannedReader{states: map[staging.Service]*staging.State{staging.ServiceParam: source}},
+		Working: testutil.NewMockStore(),
+	}
+
+	output, err := usecase.Execute(t.Context(), ImportInput{Service: staging.ServiceParam, Mode: ImportModeMerge})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"dropped the staged tag changes of /app/c: it is staged for deletion"}, output.Warnings)
+	assert.Zero(t, output.TagCount)
 }

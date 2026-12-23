@@ -751,3 +751,23 @@ func TestApplyUseCase_Execute_ProbeErrorFailsClosed(t *testing.T) {
 		})
 	}
 }
+
+// TestApplyUseCase_Execute_UnstageErrors checks that a change which reached the
+// provider but stays staged is reported, because the next apply repeats it.
+func TestApplyUseCase_Execute_UnstageErrors(t *testing.T) {
+	t.Parallel()
+
+	key := staging.EntryKey{Name: "/app/config"}
+	store := testutil.NewMockStore()
+	store.AddEntry(staging.ServiceParam, key, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+	store.AddTag(staging.ServiceParam, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+	store.UnstageEntryErr = errors.New("entry stays")
+	store.UnstageTagErr = errors.New("tag stays")
+
+	output, err := (&ApplyUseCase{Strategy: doublesNewMockApplyStrategy(), Store: store}).Execute(t.Context(), ApplyInput{})
+	require.NoError(t, err)
+	require.Len(t, output.EntryResults, 1)
+	require.ErrorIs(t, output.EntryResults[0].UnstageError, store.UnstageEntryErr)
+	require.Len(t, output.TagResults, 1)
+	require.ErrorIs(t, output.TagResults[0].UnstageError, store.UnstageTagErr)
+}

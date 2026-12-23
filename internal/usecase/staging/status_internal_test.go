@@ -5,6 +5,7 @@ package staging
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -283,4 +284,29 @@ func TestStatusUseCase_Execute_ListTagsError(t *testing.T) {
 	_, err := uc.Execute(t.Context(), StatusInput{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "list tags error")
+}
+
+// TestStatusUseCase_Execute_FilterByName_AmongOthers checks that an item of another
+// name does not end the search. Maps have no order, so each side has several items.
+func TestStatusUseCase_Execute_FilterByName_AmongOthers(t *testing.T) {
+	t.Parallel()
+
+	store := testutil.NewMockStore()
+
+	for i := range 8 {
+		wanted := staging.EntryKey{Name: "/app/wanted", Namespace: fmt.Sprint("ns", i)}
+		other := staging.EntryKey{Name: fmt.Sprint("/app/other", i)}
+
+		for _, key := range []staging.EntryKey{wanted, other} {
+			store.AddEntry(staging.ServiceParam, key, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+			store.AddTag(staging.ServiceParam, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+		}
+	}
+
+	uc := &StatusUseCase{Strategy: doublesNewParamStrategy(), Store: store}
+
+	output, err := uc.Execute(t.Context(), StatusInput{Name: "/app/wanted"})
+	require.NoError(t, err)
+	assert.Len(t, output.Entries, 8)
+	assert.Len(t, output.TagEntries, 8)
 }

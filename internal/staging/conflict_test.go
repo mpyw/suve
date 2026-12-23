@@ -3,6 +3,7 @@ package staging_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -634,4 +635,66 @@ func TestCheckEntryAndTagConflicts_PerNamespace(t *testing.T) {
 	defer mu.Unlock()
 
 	assert.Equal(t, map[string]string{"": "k", "dev": "k"}, probed)
+}
+
+// TestCheckEntryAndTagConflicts_AmongOthers checks that an item without an answer to
+// report does not hide the items after it: a hidden one would be overwritten.
+func TestCheckEntryAndTagConflicts_AmongOthers(t *testing.T) {
+	t.Parallel()
+
+	base := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
+	errProbe := errors.New("throttled")
+	strategy := &mockConflictStrategy{fetchLastModifiedFunc: func(_ context.Context, name string) (time.Time, error) {
+		switch name[0] {
+		case 'a': // written since
+			return base.Add(time.Hour), nil
+		case 'b': // gone
+			return time.Time{}, &staging.ResourceNotFoundError{Err: errors.New("not found")}
+		case 'c': // no time reported
+			return time.Time{}, nil
+		default:
+			return time.Time{}, errProbe
+		}
+	}}
+	resolve := resolverForConflictCheck(strategy)
+	update := staging.Entry{Operation: staging.OperationUpdate, BaseModifiedAt: &base}
+
+	t.Run("a failed probe after other answers", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := staging.CheckEntryAndTagConflicts(t.Context(), resolve, map[staging.EntryKey]staging.Entry{
+			{Name: "a"}: update, {Name: "b"}: update, {Name: "d"}: update,
+		}, nil)
+		require.ErrorIs(t, err, errProbe)
+	})
+
+	t.Run("conflicts between items that have none", func(t *testing.T) {
+		t.Parallel()
+
+		// Maps have no order, so each side has several items.
+		entries := map[staging.EntryKey]staging.Entry{}
+		for i := range 8 {
+			for _, name := range []string{"a", "b", "c"} {
+				entries[staging.EntryKey{Name: fmt.Sprint(name, i)}] = update
+			}
+		}
+
+		conflicts, err := staging.CheckEntryAndTagConflicts(t.Context(), resolve, entries, nil)
+		require.NoError(t, err)
+		assert.Len(t, conflicts, 8)
+
+		for key := range conflicts {
+			assert.Equal(t, byte('a'), key.Name[0])
+		}
+	})
+
+	t.Run("an update without a base beside one with a base", func(t *testing.T) {
+		t.Parallel()
+
+		conflicts, err := staging.CheckEntryAndTagConflicts(t.Context(), resolve, map[staging.EntryKey]staging.Entry{
+			{Name: "a1"}: update, {Name: "a2"}: {Operation: staging.OperationUpdate},
+		}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, map[staging.EntryKey]struct{}{{Name: "a1"}: {}}, conflicts)
+	})
 }

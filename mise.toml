@@ -31,6 +31,8 @@ nfpm = "2.41.1"
 # has no build for macOS on Intel. The fsl skills in .agents/skills are vendored
 # from the same version.
 "gitlab:fsl-lang/fsl" = { version = "5.5.0", asset_pattern = "fslc-{{os()}}-{{arch()}}{% if os() == 'windows' %}.exe{% endif %}", bin = "fslc", os = ["linux", "windows", "macos/arm64"] }
+# Mutation testing; run via the `mutation` task.
+"github:go-gremlins/gremlins" = "0.10.0"
 
 # =============================================================================
 # Tasks (run with `mise run <task>`, or `mise <task>` — no name collides with a
@@ -101,6 +103,14 @@ description = "Run unit tests (excludes GUI + cmd)"
 # zero bytes) so local runs never block on the macOS keychain. CI sets no key
 # and falls back to plaintext, which is fine — this only affects local runs.
 run = "SUVE_STAGING_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= go test $(go list ./... | grep -v internal/gui | grep -v /cmd/)"
+
+[tasks.mutation]
+description = "Change the staging use cases and state machine in small ways, and list the changes that their own tests do not notice (slow)"
+# Not a CI job: it is slow, and some of the listed changes make no difference. Give
+# packages to test others: `mise mutation ./internal/version/...`. Do not edit the
+# tree while it runs. A changed path can make a test write into the tree.
+usage = 'arg "[packages]" var=#true'
+run = "SUVE_STAGING_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= gremlins unleash ${usage_packages:-./internal/usecase/staging ./internal/staging/transition} --invert-loopctrl --timeout-coefficient 10 --output-statuses lc"
 
 [tasks.lint]
 description = "Check both modules are tidy, run golangci-lint on the host OS with all build tags, the deadcode gate, then declscope shrink and declscope under every build configuration"

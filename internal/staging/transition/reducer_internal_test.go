@@ -5,6 +5,9 @@
 package transition
 
 import (
+	"fmt"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -699,4 +702,32 @@ func TestExecuteTag_Error(t *testing.T) {
 	result, err := executor.ExecuteTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, entryState, StagedTags{}, action, nil)
 	require.ErrorIs(t, err, ErrCannotTagDelete)
 	assert.Equal(t, ErrCannotTagDelete, result.Error)
+}
+
+// TestReduceTag_SkipsAmongOthers checks that a skipped key does not end the walk.
+// Maps have no order, so each side has several keys.
+func TestReduceTag_SkipsAmongOthers(t *testing.T) {
+	t.Parallel()
+
+	value := testExistingValue
+	state := EntryState{CurrentValue: &value, StagedState: EntryStagedStateNotStaged{}}
+	remote, set, keys := map[string]string{}, map[string]string{}, maputil.NewSet[string]()
+
+	for i := range 8 {
+		same, changed := fmt.Sprint("same", i), fmt.Sprint("changed", i)
+		remote[same], set[same], set[changed] = "v", "v", "v"
+
+		keys.Add(same)
+		keys.Add(changed)
+	}
+
+	tagged := reduceTag(state, StagedTags{}, TagActionTag{Tags: set, CurrentRemoteTags: remote})
+	require.NoError(t, tagged.Error)
+	assert.Len(t, tagged.NewStagedTags.ToSet, 8)
+
+	untagged := reduceUntag(state, StagedTags{}, TagActionUntag{
+		Keys: keys, CurrentRemoteTagKeys: maputil.NewSet(slices.Collect(maps.Keys(remote))...),
+	})
+	require.NoError(t, untagged.Error)
+	assert.Equal(t, 8, untagged.NewStagedTags.ToUnset.Len())
 }
