@@ -165,7 +165,8 @@ type Restorer interface {
 // tag writes move the entry's modified time implements it, because a write that
 // succeeds before one that fails would make a staged retry conflict with itself.
 type TagUpdater interface {
-	// UpdateTags adds or updates the tags in add and removes the keys in remove.
+	// UpdateTags adds or updates the tags in add and removes the keys in remove. A
+	// key in both is removed.
 	UpdateTags(ctx context.Context, name string, add map[string]string, remove []string) error
 }
 

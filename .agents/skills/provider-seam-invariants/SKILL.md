@@ -77,17 +77,19 @@ The contract is split so a provider or command implements only what it needs
 
 | Interface | Methods | Lines |
 |-----------|---------|-------|
-| `Reader` | `Resolve` + `Get` + `History` + `List` | 102-113 |
-| `Writer` | `Create` + `Put` + `Delete` | 116-133 |
-| `Tagger` | `Tag` + `Untag` | 136-141 |
-| `Store` | `Reader` + `Writer` + `Tagger` | 146-150 |
-| `Restorer` (optional) | `Restore` | 153-156 |
+| `Reader` | `Resolve` + `Get` + `History` + `List` | 108-119 |
+| `Writer` | `Create` + `Put` + `Delete` | 122-139 |
+| `Tagger` | `Tag` + `Untag` | 142-147 |
+| `Store` | `Reader` + `Writer` + `Tagger` | 152-156 |
+| `Restorer` (optional) | `Restore` | 159-162 |
+| `TagUpdater` (optional) | `UpdateTags` | 167-171 |
 
 `Writer` carries both `Create` and `Put`: `Create` returns a wrapped
 `provider.ErrAlreadyExists` and never overwrites, while `Put` is the upsert.
 Choose `Create` when a caller must not clobber an existing entry, `Put` when it
 should. `Restorer` (soft-delete restore: AWS Secrets Manager, Azure Key Vault)
-is an optional capability a provider may add.
+is an optional capability a provider may add. So is `TagUpdater` (all tag changes in
+one write: Azure Key Vault, where a tag write moves the modified time).
 
 ## 5. SDK confinement
 
