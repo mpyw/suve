@@ -25,21 +25,48 @@ refinement StageLifecycleRefinesRequirements {
   action reset() -> reset(0)
   action cancelTag() -> cancel(0)
   action resetAll() -> drop(0)
-  action tagSet() -> tag(0, entry == Create or remoteTag != Mine, entry != Create and remoteTag == Mine)
-  action untag() -> tag(0, entry != Create and remoteTag != Absent, entry == Create or remoteTag == Absent)
-  action diff() -> review(0, remote != none and entry != Delete and draft == remote)
+  action tagSet() -> tag(
+    0,
+    entry == Create or remoteTag != Mine,
+    entry != Create and remoteTag == Mine
+  )
+  action untag() -> tag(
+    0,
+    entry != Create and remoteTag != Absent,
+    entry == Create or remoteTag == Absent
+  )
+  action diff() -> review(
+    0,
+    remote != none and entry != Delete and draft == remote
+  )
   // valueDone, tagsDone and holdsDraft of the design, spelled out: a mapping
   // cannot call them.
-  action apply(entryFails, tagFails, force) -> apply(0,
-    entry != NotStaged and not entryFails
-        and (entry == Create => remote == none) and (entry == Update => remote != none),
-    tag != NoTag and not tagFails and (if entry == NotStaged then remote != none else entry != Delete and
-      entry != NotStaged and not entryFails
-        and (entry == Create => remote == none) and (entry == Update => remote != none)),
+  action apply(entryFails, tagFails, force) -> apply(
+    0,
+    entry != NotStaged
+      and not entryFails
+      and (entry == Create => remote == none)
+      and (entry == Update => remote != none),
+    tag != NoTag
+      and not tagFails
+      and (
+        if entry == NotStaged then remote != none
+        else entry != Delete
+          and entry != NotStaged
+          and not entryFails
+          and (entry == Create => remote == none)
+          and (entry == Update => remote != none)
+      ),
     force,
-    draft != none and (draft == remote or
-      entry != NotStaged and not entryFails
-        and (entry == Create => remote == none) and (entry == Update => remote != none)))
+    draft != none
+      and (
+        draft == remote
+        or entry != NotStaged
+          and not entryFails
+          and (entry == Create => remote == none)
+          and (entry == Update => remote != none)
+      )
+  )
   action directCreate(v) -> directCreate(0)
   action directUpdate(v) -> directUpdate(0)
   action directDelete() -> directDelete(0)

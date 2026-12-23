@@ -221,13 +221,22 @@ spec StageLifecycle {
 
   // The value change works. A Create never overwrites, an Update never creates,
   // and a Delete of what is gone has nothing left to do.
-  def valueDone(fails: Bool) = entry != NotStaged and not fails
-    and (entry == Create => not onRemote()) and (entry == Update => onRemote())
+  def valueDone(fails: Bool) =
+    entry != NotStaged
+    and not fails
+    and (entry == Create => not onRemote())
+    and (entry == Update => onRemote())
   // Tags are applied after values, and wait for the value of their resource.
-  def tagsDone(fails: Bool, tagFails: Bool) = tag != NoTag and not tagFails
-    and (if entry == NotStaged then onRemote() else valueDone(fails) and entry != Delete)
+  def tagsDone(fails: Bool, tagFails: Bool) =
+    tag != NoTag
+    and not tagFails
+    and (
+      if entry == NotStaged then onRemote()
+      else valueDone(fails) and entry != Delete
+    )
   // Afterwards the remote holds the staged value: apply wrote it, or somebody else did.
-  def holdsDraft(fails: Bool) = draft != none and (valueDone(fails) or draft == remote)
+  def holdsDraft(fails: Bool) =
+    draft != none and (valueDone(fails) or draft == remote)
 
   // SRC: internal/usecase/staging/apply.go, apply_leftover.go. What stays staged
   // gets a new base time if the remote holds the staged value.
@@ -237,7 +246,10 @@ spec StageLifecycle {
     let done = valueDone(entryFails)
     let tagged = tagsDone(entryFails, tagFails)
     let holds = holdsDraft(entryFails)
-    if not force and ((done and (entryForeign or (entry == Create and onRemote()))) or (tagged and tagForeign)) {
+    if not force and (
+      (done and (entryForeign or (entry == Create and onRemote())))
+      or (tagged and tagForeign)
+    ) {
       overwrote = true
     }
     if done {
@@ -386,11 +398,13 @@ spec StageLifecycle {
   }
   @requirement("REQ-STAGE-002", "only an existing resource is changed")
   trans ChangeNeedsPresent {
-    ((entry == Update or entry == Delete) and old(entry) == NotStaged) => old(remote) != none
+    ((entry == Update or entry == Delete) and old(entry) == NotStaged) =>
+      old(remote) != none
   }
   @requirement("REQ-STAGE-002", "only an existing or planned resource is tagged")
   trans TagNeedsTarget {
-    (tag != NoTag and old(tag) == NoTag) => (old(remote) != none or old(entry) == Create)
+    (tag != NoTag and old(tag) == NoTag) =>
+      (old(remote) != none or old(entry) == Create)
   }
   // Dropping a Create drops its tags, since the resource never came to be.
   @requirement("AC-STAGE-003", "dropping a staged create drops its tags")
@@ -405,7 +419,8 @@ spec StageLifecycle {
   // A staged value that equals the remote one is no change.
   @requirement("AC-STAGE-002", "a value equal to the remote one is no change")
   trans UpdateIsAChange {
-    (entry == Update and (old(entry) != Update or old(draft) != draft)) => draft != remote
+    (entry == Update and (old(entry) != Update or old(draft) != draft)) =>
+      draft != remote
   }
   // Only the owner of the change, or a remote that is gone, takes it back.
   @requirement("REQ-STAGE-003", "a staged delete is reset first")
@@ -416,7 +431,8 @@ spec StageLifecycle {
   // A base time belongs to a staged change, so an unstaged one never conflicts.
   @requirement("MODEL-STAGE-BASE", "a base time belongs to a staged change")
   invariant StaleNeedsStaged {
-    (entryStale => (entry == Update or entry == Delete)) and (tagStale => tagBased)
+    (entryStale => (entry == Update or entry == Delete))
+    and (tagStale => tagBased)
     and (tagBased => tag != NoTag)
   }
 
@@ -424,7 +440,8 @@ spec StageLifecycle {
   // touches what is staged.
   @requirement("REQ-DIRECT-002", "a direct write keeps what is staged")
   trans RemoteOrStagedChanges {
-    old(remote) != remote => (old(entry) == entry and old(draft) == draft and old(tag) == tag)
+    old(remote) != remote =>
+      (old(entry) == entry and old(draft) == draft and old(tag) == tag)
       or (old(entry) != NotStaged and entry == NotStaged)
   }
 

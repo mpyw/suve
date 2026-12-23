@@ -34,12 +34,22 @@ requirements StagedChanges {
     set change = Creating
   // valueEqualsRemote: the given value is the one at the provider.
   event edit = User edits Item with valueEqualsRemote: Bool in Known
-    set change = if change == Creating then Creating else if input valueEqualsRemote then Nothing else Updating,
-        remoteChangedSinceValueStaged = if input valueEqualsRemote then false else remoteChangedSinceValueStaged
+    set change =
+            if change == Creating then Creating
+            else if input valueEqualsRemote then Nothing
+            else Updating,
+        remoteChangedSinceValueStaged =
+            if input valueEqualsRemote then false
+            else remoteChangedSinceValueStaged
   // reset NAME#VERSION stages an old value.
   event restore = User restores Item with valueEqualsRemote: Bool in Known
-    set change = if change == Creating then Creating else if input valueEqualsRemote then Nothing else Updating,
-        remoteChangedSinceValueStaged = if input valueEqualsRemote then false else remoteChangedSinceValueStaged
+    set change =
+            if change == Creating then Creating
+            else if input valueEqualsRemote then Nothing
+            else Updating,
+        remoteChangedSinceValueStaged =
+            if input valueEqualsRemote then false
+            else remoteChangedSinceValueStaged
   event delete = User deletes Item in Known
     set change = if change == Creating then Nothing else Deleting,
         tagsStaged = false,
@@ -61,26 +71,50 @@ requirements StagedChanges {
         remoteChangedSinceTagsStaged = false
   // tagsRemainStaged: a tag change is staged afterwards. tagsEqualRemote: the
   // resource already is as asked, so nothing has to be staged.
-  event tag = User tags Item with tagsRemainStaged: Bool, tagsEqualRemote: Bool in Known
+  event tag = User tags Item with
+      tagsRemainStaged: Bool,
+      tagsEqualRemote: Bool
+      in Known
     set tagsStaged = input tagsRemainStaged,
-        remoteChangedSinceTagsStaged = if input tagsRemainStaged then remoteChangedSinceTagsStaged else false
+        remoteChangedSinceTagsStaged =
+            if input tagsRemainStaged then remoteChangedSinceTagsStaged
+            else false
   // stage diff. valueEqualsRemote: somebody else already wrote the staged value.
   // The tags of a create that is taken back then belong to the resource the user
   // was shown.
   event review = User reviews Item with valueEqualsRemote: Bool in Known
-    set change = if input valueEqualsRemote or (not existsOnRemote and change != Creating) then Nothing else change,
-        remoteChangedSinceValueStaged = if input valueEqualsRemote or not existsOnRemote then false else remoteChangedSinceValueStaged,
-        tagsStaged = if not existsOnRemote and change != Creating then false else tagsStaged,
-        remoteChangedSinceTagsStaged = if change == Creating then not input valueEqualsRemote and remoteChangedSinceTagsStaged else existsOnRemote and remoteChangedSinceTagsStaged
+    set change =
+            if input valueEqualsRemote or (not existsOnRemote and change != Creating) then Nothing
+            else change,
+        remoteChangedSinceValueStaged =
+            if input valueEqualsRemote or not existsOnRemote then false
+            else remoteChangedSinceValueStaged,
+        tagsStaged =
+            if not existsOnRemote and change != Creating then false
+            else tagsStaged,
+        remoteChangedSinceTagsStaged =
+            if change == Creating then not input valueEqualsRemote and remoteChangedSinceTagsStaged
+            else existsOnRemote and remoteChangedSinceTagsStaged
   // valueApplied, tagsApplied: which of the staged changes the provider accepted.
   // forced: --ignore-conflicts. remoteHasStagedValue: the provider has the staged
   // value afterwards, so there is no other value left to protect.
-  event apply = User applies Item with valueApplied: Bool, tagsApplied: Bool, forced: Bool, remoteHasStagedValue: Bool in Known
-    set existsOnRemote = if input valueApplied then change != Deleting else existsOnRemote,
+  event apply = User applies Item with
+      valueApplied: Bool,
+      tagsApplied: Bool,
+      forced: Bool,
+      remoteHasStagedValue: Bool
+      in Known
+    set existsOnRemote =
+            if input valueApplied then change != Deleting
+            else existsOnRemote,
         change = if input valueApplied then Nothing else change,
-        remoteChangedSinceValueStaged = if input valueApplied or input remoteHasStagedValue then false else remoteChangedSinceValueStaged,
+        remoteChangedSinceValueStaged =
+            if input valueApplied or input remoteHasStagedValue then false
+            else remoteChangedSinceValueStaged,
         tagsStaged = if input tagsApplied then false else tagsStaged,
-        remoteChangedSinceTagsStaged = if input tagsApplied or input remoteHasStagedValue then false else remoteChangedSinceTagsStaged
+        remoteChangedSinceTagsStaged =
+            if input tagsApplied or input remoteHasStagedValue then false
+            else remoteChangedSinceTagsStaged
 
   // --- commands that skip staging ---------------------------------------------
 
@@ -98,8 +132,12 @@ requirements StagedChanges {
         remoteChangedSinceTagsStaged = false
   // modifiedTimeChanged: the provider's modified time moves with a tag write.
   event directTag = User directlyTags Item with modifiedTimeChanged: Bool in Known
-    set remoteChangedSinceValueStaged = if input modifiedTimeChanged then change == Updating or change == Deleting else remoteChangedSinceValueStaged,
-        remoteChangedSinceTagsStaged = if input modifiedTimeChanged then tagsStaged else remoteChangedSinceTagsStaged
+    set remoteChangedSinceValueStaged =
+            if input modifiedTimeChanged then change == Updating or change == Deleting
+            else remoteChangedSinceValueStaged,
+        remoteChangedSinceTagsStaged =
+            if input modifiedTimeChanged then tagsStaged
+            else remoteChangedSinceTagsStaged
 
   // --- other people -----------------------------------------------------------
 
@@ -112,13 +150,18 @@ requirements StagedChanges {
         remoteChangedSinceValueStaged = false,
         remoteChangedSinceTagsStaged = false
   fault event label = Others label Item with modifiedTimeChanged: Bool in Known
-    set remoteChangedSinceValueStaged = if input modifiedTimeChanged then change == Updating or change == Deleting else remoteChangedSinceValueStaged,
-        remoteChangedSinceTagsStaged = if input modifiedTimeChanged then tagsStaged else remoteChangedSinceTagsStaged
+    set remoteChangedSinceValueStaged =
+            if input modifiedTimeChanged then change == Updating or change == Deleting
+            else remoteChangedSinceValueStaged,
+        remoteChangedSinceTagsStaged =
+            if input modifiedTimeChanged then tagsStaged
+            else remoteChangedSinceTagsStaged
 
   // --- rules ------------------------------------------------------------------
 
   rule REQ-STAGE-001 "Only a resource that does not exist can be added" {
-    allow User adds Item only when not existsOnRemote and (change == Nothing or change == Creating)
+    allow User adds Item
+      only when not existsOnRemote and (change == Nothing or change == Creating)
   }
   rule REQ-STAGE-002 "Only a resource that exists, or is about to, can be edited, deleted or tagged" {
     allow User edits Item only when existsOnRemote or change == Creating
@@ -130,36 +173,54 @@ requirements StagedChanges {
     never User edits Item when change == Deleting
     never User restores Item when change == Deleting
     never User tags Item when change == Deleting
-    DeleteHasNoTags: always Item in Known has (change != Deleting or not tagsStaged)
+    DeleteHasNoTags: always Item in Known has
+      (change != Deleting or not tagsStaged)
   }
   rule REQ-STAGE-009 "A tag change without effect is not staged" {
     never User tags Item when input tagsRemainStaged and input tagsEqualRemote
-    never User tags Item when not input tagsRemainStaged and not input tagsEqualRemote
+    never User tags Item
+      when not input tagsRemainStaged and not input tagsEqualRemote
   }
   // App Configuration staging reports no modified time, so there the rule holds only
   // for a Create.
   rule REQ-STAGE-004 "Apply never overwrites what was written outside staging after the change was staged" {
-    never User applies Item when (remoteChangedSinceValueStaged or remoteChangedSinceTagsStaged) and not input forced
-    never User applies Item when change == Creating and existsOnRemote and not input forced
-    OnlyAnExistingRemoteIsChanged: always Item in Known has (existsOnRemote or not (remoteChangedSinceValueStaged or remoteChangedSinceTagsStaged))
-    RemoteChangeNeedsAStagedValue: always Item in Known has (not remoteChangedSinceValueStaged or change == Updating or change == Deleting)
-    RemoteChangeNeedsStagedTags: always Item in Known has (not remoteChangedSinceTagsStaged or tagsStaged)
+    never User applies Item
+      when (remoteChangedSinceValueStaged or remoteChangedSinceTagsStaged)
+        and not input forced
+    never User applies Item
+      when change == Creating and existsOnRemote and not input forced
+    OnlyAnExistingRemoteIsChanged: always Item in Known has
+      (existsOnRemote or not (remoteChangedSinceValueStaged or remoteChangedSinceTagsStaged))
+    RemoteChangeNeedsAStagedValue: always Item in Known has
+      (not remoteChangedSinceValueStaged or change == Updating or change == Deleting)
+    RemoteChangeNeedsStagedTags: always Item in Known has
+      (not remoteChangedSinceTagsStaged or tagsStaged)
   }
   rule REQ-STAGE-005 "A tag change is applied only to a resource that exists" {
     never User applies Item when input tagsApplied and not tagsStaged
-    never User applies Item when input tagsApplied and not existsOnRemote and not (input valueApplied and change == Creating)
+    never User applies Item
+      when input tagsApplied
+        and not existsOnRemote
+        and not (input valueApplied and change == Creating)
   }
   rule REQ-STAGE-007 "Apply does what was staged, even when it is forced" {
     never User applies Item when input valueApplied and change == Nothing
-    never User applies Item when input valueApplied and change == Creating and existsOnRemote
-    never User applies Item when input valueApplied and change == Updating and not existsOnRemote
-    never User applies Item when input remoteHasStagedValue and not (change == Creating or change == Updating)
+    never User applies Item
+      when input valueApplied and change == Creating and existsOnRemote
+    never User applies Item
+      when input valueApplied and change == Updating and not existsOnRemote
+    never User applies Item
+      when input remoteHasStagedValue
+        and not (change == Creating or change == Updating)
   }
   rule REQ-STAGE-008 "Tags wait for the value change of their resource" {
-    never User applies Item when input tagsApplied and change != Nothing and not input valueApplied
+    never User applies Item
+      when input tagsApplied and change != Nothing and not input valueApplied
   }
   rule REQ-STAGE-006 "A review takes back a change that has nothing left to do" {
-    allow User reviews Item only when not input valueEqualsRemote or (existsOnRemote and (change == Creating or change == Updating))
+    allow User reviews Item
+      only when not input valueEqualsRemote
+        or (existsOnRemote and (change == Creating or change == Updating))
   }
   rule REQ-DIRECT-001 "Without staging, only a missing resource is created, and only an existing one is changed" {
     allow User directlyCreates Item only when not existsOnRemote
@@ -175,7 +236,8 @@ requirements StagedChanges {
   scenario AC-STAGE-001 "A new resource is created together with its tags" {
     User adds i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
-    User applies i1 with valueApplied true, tagsApplied true, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied true, forced false, remoteHasStagedValue true
     then i1.existsOnRemote and i1.change == Nothing and not i1.tagsStaged
   }
   scenario AC-STAGE-002 "Editing back to the current value takes the edit back" {
@@ -194,8 +256,10 @@ requirements StagedChanges {
     Others write i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
     User edits i1 with valueEqualsRemote false
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then i1.change == Nothing and not i1.tagsStaged
   }
   scenario AC-STAGE-005 "A review drops everything staged on a resource that is gone" {
@@ -220,7 +284,8 @@ requirements StagedChanges {
     User directlyUpdates i1
     User resets i1
     User edits i1 with valueEqualsRemote false
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     then i1.change == Nothing
   }
   // A known limit: some providers do not report a tag write.
@@ -228,7 +293,8 @@ requirements StagedChanges {
     Others write i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
     User directlyTags i1 with modifiedTimeChanged false
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then not i1.tagsStaged
   }
 
@@ -236,7 +302,8 @@ requirements StagedChanges {
     Others write i1
     User edits i1 with valueEqualsRemote false
     User directlyUpdates i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-DIRECT-002 "An existing resource is not created" {
@@ -261,7 +328,8 @@ requirements StagedChanges {
     Others write i1
     User edits i1 with valueEqualsRemote false
     Others write i1
-    User applies i1 with valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
     then i1.change == Nothing
   }
   scenario AC-STAGE-007 "A reset drops the value change and the tag changes" {
@@ -275,7 +343,8 @@ requirements StagedChanges {
     Others write i1
     User deletes i1
     Others remove i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
     then not i1.existsOnRemote and i1.change == Nothing
   }
   scenario AC-STAGE-009 "An old version is staged like an edit" {
@@ -288,7 +357,8 @@ requirements StagedChanges {
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
     Others write i1
     User reviews i1 with valueEqualsRemote true
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then i1.change == Nothing and not i1.tagsStaged
   }
 
@@ -311,21 +381,25 @@ requirements StagedChanges {
     Others write i1
     User edits i1 with valueEqualsRemote false
     Others write i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-STAGE-005 "A create does not overwrite a resource somebody else created" {
     User adds i1
     Others write i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-STAGE-006 "Tags left over from a failed apply do not ignore a later write by somebody else" {
     User adds i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     Others write i1
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-007 "Tagging again does not accept a resource that somebody else created" {
@@ -333,7 +407,8 @@ requirements StagedChanges {
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
     Others write i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-008 "A write after the review still blocks the tags" {
@@ -342,34 +417,39 @@ requirements StagedChanges {
     Others write i1
     User reviews i1 with valueEqualsRemote true
     Others write i1
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-009 "An update does not bring back a deleted resource" {
     Others write i1
     User edits i1 with valueEqualsRemote false
     Others remove i1
-    User applies i1 with valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-STAGE-010 "A forced create does not overwrite" {
     User adds i1
     Others write i1
-    User applies i1 with valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced true, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-STAGE-011 "Tags are not applied when the value failed" {
     Others write i1
     User edits i1 with valueEqualsRemote false
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
-    User applies i1 with valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-012 "Tags are not applied to a resource that is gone" {
     Others write i1
     User tags i1 with tagsRemainStaged true, tagsEqualRemote false
     Others remove i1
-    User applies i1 with valueApplied false, tagsApplied true, forced true, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied false, tagsApplied true, forced true, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-013 "A resource that does not exist is not edited" {
@@ -397,7 +477,8 @@ requirements StagedChanges {
     Others write i1
     User deletes i1
     Others write i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-018 "Editing again does not accept a later write" {
@@ -405,7 +486,8 @@ requirements StagedChanges {
     User edits i1 with valueEqualsRemote false
     Others write i1
     User edits i1 with valueEqualsRemote false
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue true
     then rejected
   }
   forbidden FB-STAGE-019 "Turning an update into a delete does not accept a later write" {
@@ -413,7 +495,8 @@ requirements StagedChanges {
     User edits i1 with valueEqualsRemote false
     Others write i1
     User deletes i1
-    User applies i1 with valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
+    User applies i1 with
+      valueApplied true, tagsApplied false, forced false, remoteHasStagedValue false
     then rejected
   }
   forbidden FB-STAGE-020 "A review takes back nothing that differs from the provider" {
