@@ -297,6 +297,9 @@ func TestSoftDeletedNameMapsSentinel(t *testing.T) {
 
 	// Any other failure stays a plain set failure.
 	other := keyvault.New(&mockClient{
+		getFunc: func(context.Context, string, string) (azsecrets.GetSecretResponse, error) {
+			return azsecrets.GetSecretResponse{}, notFound()
+		},
 		setFunc: func(context.Context, string, azsecrets.SetSecretParameters) (azsecrets.SetSecretResponse, error) {
 			return azsecrets.SetSecretResponse{}, &azcore.ResponseError{StatusCode: http.StatusForbidden, ErrorCode: "Forbidden"}
 		},
@@ -307,21 +310,88 @@ func TestSoftDeletedNameMapsSentinel(t *testing.T) {
 	assert.NotErrorIs(t, err, provider.ErrPendingDeletion)
 }
 
+// TestPut guards #1142: a Key Vault version starts without tags and content type,
+// so Put copies them, and writes nothing when it cannot read them.
 func TestPut(t *testing.T) {
 	t.Parallel()
 
-	m := &mockClient{
-		setFunc: func(_ context.Context, name string, params azsecrets.SetSecretParameters) (azsecrets.SetSecretResponse, error) {
-			assert.Equal(t, "v", lo.FromPtr(params.Value))
-
-			return azsecrets.SetSecretResponse{ID: secretID(name, "v2")}, nil
-		},
+	// One per use: Error() writes to the error, and the subtests run in parallel.
+	forbidden := func() error { return &azcore.ResponseError{StatusCode: http.StatusForbidden} }
+	older := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	newer := older.Add(time.Hour)
+	tags := map[string]*string{"owner": new("team-a")}
+	listed := []*azsecrets.SecretProperties{
+		{ID: secretID("s", "old"), Tags: map[string]*string{"owner": new("old")}, Attributes: &azsecrets.SecretAttributes{Created: &older}},
+		{ID: secretID("s", "new"), Tags: tags, ContentType: new("text/plain"), Attributes: &azsecrets.SecretAttributes{Created: &newer}},
 	}
-	store := keyvault.New(m)
 
-	version, err := store.Put(t.Context(), "my-secret", "v", domain.ValueTypeSecret, "")
-	require.NoError(t, err)
-	assert.Equal(t, "v2", version.ID)
+	for name, tt := range map[string]struct {
+		getErr, listErr error
+		listed          []*azsecrets.SecretProperties
+		drop            bool
+		want            *azsecrets.SetSecretParameters // nil: nothing is written
+	}{
+		"copies tags and content type": {
+			want: &azsecrets.SetSecretParameters{Value: new("v"), Tags: tags, ContentType: new("text/plain")},
+		},
+		"copies from the version list when the value is not readable": {
+			getErr: forbidden(), listed: listed,
+			want: &azsecrets.SetSecretParameters{Value: new("v"), Tags: tags, ContentType: new("text/plain")},
+		},
+		"a missing secret has nothing to copy": {
+			getErr: notFound(), want: &azsecrets.SetSecretParameters{Value: new("v")},
+		},
+		"unreadable tags stop the write":             {getErr: forbidden(), listErr: forbidden()},
+		"an empty version list is not \"no tags\"":   {getErr: forbidden()},
+		"two versions of one second are not guessed": {getErr: forbidden(), listed: []*azsecrets.SecretProperties{listed[1], listed[1]}},
+		"WithoutTagCarry does not even read the tags": {
+			getErr: forbidden(), listErr: forbidden(), drop: true,
+			want: &azsecrets.SetSecretParameters{Value: new("v")},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var got *azsecrets.SetSecretParameters
+
+			var store provider.Store = keyvault.New(&mockClient{
+				getFunc: func(_ context.Context, name, version string) (azsecrets.GetSecretResponse, error) {
+					assert.Empty(t, version)
+
+					return azsecrets.GetSecretResponse{
+						ID: secretID(name, "new"), Value: new("old"), Tags: tags, ContentType: new("text/plain"),
+					}, tt.getErr
+				},
+				listVersFunc: func(context.Context, string) ([]*azsecrets.SecretProperties, error) {
+					return tt.listed, tt.listErr
+				},
+				setFunc: func(_ context.Context, name string, params azsecrets.SetSecretParameters) (azsecrets.SetSecretResponse, error) {
+					got = &params
+
+					return azsecrets.SetSecretResponse{ID: secretID(name, "v2")}, nil
+				},
+			})
+
+			if tt.drop {
+				carrier, ok := store.(provider.TagCarrier)
+				require.True(t, ok)
+
+				store = carrier.WithoutTagCarry()
+			}
+
+			version, err := store.Put(t.Context(), "s", "v", domain.ValueTypeSecret, "")
+			assert.Equal(t, tt.want, got)
+
+			if tt.want == nil {
+				require.ErrorContains(t, err, "--no-keep-tags")
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, "v2", version.ID)
+		})
+	}
 }
 
 func TestDelete(t *testing.T) {
@@ -841,6 +911,9 @@ func TestStore_ErrorPaths(t *testing.T) {
 		t.Parallel()
 
 		store := keyvault.New(&mockClient{
+			getFunc: func(_ context.Context, _, _ string) (azsecrets.GetSecretResponse, error) {
+				return azsecrets.GetSecretResponse{}, nil
+			},
 			setFunc: func(_ context.Context, _ string, _ azsecrets.SetSecretParameters) (azsecrets.SetSecretResponse, error) {
 				return azsecrets.SetSecretResponse{}, serverError()
 			},

@@ -309,6 +309,7 @@ suve azure secret update [options] <name> [<value>]
 | Option | Alias | Default | Description |
 |--------|-------|---------|-------------|
 | `--yes` | - | `false` | Skip confirmation prompt |
+| `--no-keep-tags` | - | `false` | Write the new version without the tags and the content type of the current one |
 | `--value-stdin` | - | `false` | Read the value from stdin instead of the positional argument (keeps it out of argv/ps and shell history) |
 
 > [!NOTE]
@@ -325,7 +326,12 @@ suve azure secret update --yes my-api-key "new-value" --vault-name my-vault
 ```
 
 > [!NOTE]
-> `update` fails if the secret doesn't exist. Use `suve azure secret create` to create a new secret.
+> In Key Vault, tags and the content type belong to a version, and a new version starts without them. suve copies them from the current version. If it cannot read them, it writes nothing and reports an error. `suve azure stage apply` and `suve azure stage secret apply` do the same and have the same option. The GUI and the TUI always copy them.
+>
+> The expiry date, the activation date and the enabled state are not copied.
+
+> [!NOTE]
+> `update` fails if the secret doesn't exist. Use `suve azure secret create` to create a new secret. With `--no-keep-tags`, a caller that may not read the secret creates it instead: suve cannot tell that it is missing.
 
 ---
 

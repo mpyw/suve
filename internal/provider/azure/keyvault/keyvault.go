@@ -21,6 +21,8 @@
 //   - Tags live on a secret version and are mutated via an UpdateSecretProperties
 //     read-modify-write against the current version, read from the version
 //     list so a disabled latest version can still be tagged.
+//   - A new version starts without tags and content type, so Put copies those of the
+//     current version. Other attributes (expiry, enabled) are not copied.
 package keyvault
 
 import (
@@ -67,6 +69,8 @@ type Client interface {
 // the optional Restorer capability (soft-delete recovery).
 type Store struct {
 	client Client
+	// dropTags makes Put write the value only (see WithoutTagCarry).
+	dropTags bool
 }
 
 // Compile-time assertions that Store implements the provider contract and the
@@ -75,11 +79,17 @@ var (
 	_ provider.Store      = (*Store)(nil)
 	_ provider.Restorer   = (*Store)(nil)
 	_ provider.TagUpdater = (*Store)(nil)
+	_ provider.TagCarrier = (*Store)(nil)
 )
 
 // New builds a Store backed by the given client.
 func New(client Client) *Store {
 	return &Store{client: client}
+}
+
+// WithoutTagCarry returns the store with a Put that writes the value only.
+func (s *Store) WithoutTagCarry() provider.Store {
+	return &Store{client: s.client, dropTags: true}
 }
 
 // secretVersion is a provider-neutral snapshot of one Key Vault secret version,
@@ -90,6 +100,8 @@ type secretVersion struct {
 	created *time.Time
 	enabled bool
 	tags    []domain.Tag
+	// contentType is nil when the version has none.
+	contentType *string
 }
 
 // Resolve parses the version spec (generic) and resolves it to an opaque
@@ -284,21 +296,66 @@ func (s *Store) Create(
 		return domain.Version{}, fmt.Errorf("failed to check secret existence: %w", err)
 	}
 
-	return s.setSecret(ctx, name, value)
+	return s.setSecret(ctx, name, azsecrets.SetSecretParameters{Value: lo.ToPtr(value)})
 }
 
 // Put adds a new version to the secret (upsert) and returns the resulting
-// version. The valueType and description are ignored.
+// version. The new version gets the tags and the content type of the current one.
+// When they cannot be read, Put writes nothing. The valueType and description are
+// ignored.
 func (s *Store) Put(
 	ctx context.Context, name, value string, _ domain.ValueType, _ string, _ ...provider.WriteOption,
 ) (domain.Version, error) {
-	return s.setSecret(ctx, name, value)
+	params := azsecrets.SetSecretParameters{Value: lo.ToPtr(value)}
+
+	if !s.dropTags {
+		var err error
+		if params.Tags, params.ContentType, err = s.carried(ctx, name); err != nil {
+			return domain.Version{}, fmt.Errorf(
+				"nothing was written: cannot read the tags of %s, and the new version would lose them "+
+					"(in the CLI, --no-keep-tags writes it without them): %w", name, err,
+			)
+		}
+	}
+
+	return s.setSecret(ctx, name, params)
+}
+
+// carried reads what Put copies to the new version. A secret that does not exist
+// has nothing to copy. Without the permission to read values, or when the current
+// version is disabled, only the version list has the tags.
+func (s *Store) carried(ctx context.Context, name string) (map[string]*string, *string, error) {
+	resp, err := s.client.GetSecret(ctx, name, "")
+	if err == nil {
+		return resp.Tags, resp.ContentType, nil
+	}
+
+	if isNotFound(err) {
+		return nil, nil, nil
+	}
+
+	versions, listErr := s.versionsNewestFirst(ctx, name)
+	if listErr != nil {
+		return nil, nil, errors.Join(err, listErr)
+	}
+
+	// GetSecret failed, so nothing tells which of two versions of the same second is
+	// the current one.
+	if len(versions) == 0 || len(versions) > 1 && sameCreated(versions[0].created, versions[1].created) {
+		return nil, nil, err
+	}
+
+	tags := lo.SliceToMap(versions[0].tags, func(t domain.Tag) (string, *string) { return t.Key, lo.ToPtr(t.Value) })
+
+	return tags, versions[0].contentType, nil
 }
 
 // setSecret sets a new secret value (a new version) and returns the resulting
 // domain.Version.
-func (s *Store) setSecret(ctx context.Context, name, value string) (domain.Version, error) {
-	resp, err := s.client.SetSecret(ctx, name, azsecrets.SetSecretParameters{Value: lo.ToPtr(value)})
+func (s *Store) setSecret(
+	ctx context.Context, name string, params azsecrets.SetSecretParameters,
+) (domain.Version, error) {
+	resp, err := s.client.SetSecret(ctx, name, params)
 	if err != nil {
 		if isDeletedButRecoverable(err) {
 			return domain.Version{}, fmt.Errorf(
@@ -412,7 +469,7 @@ func (s *Store) writeTags(ctx context.Context, name, version string, tags map[st
 
 // toSecretVersion maps SDK SecretProperties to the neutral secretVersion.
 func toSecretVersion(p *azsecrets.SecretProperties) secretVersion {
-	v := secretVersion{id: versionID(p.ID), tags: mapTags(p.Tags)}
+	v := secretVersion{id: versionID(p.ID), tags: mapTags(p.Tags), contentType: p.ContentType}
 
 	if attr := p.Attributes; attr != nil {
 		v.created = attr.Created

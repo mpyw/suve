@@ -28,6 +28,9 @@ type UpdateOutput struct {
 // UpdateUseCase executes update operations.
 type UpdateUseCase struct {
 	Store provider.Store
+	// WriteUnreadable leaves it to Store.Put when the current secret cannot be read.
+	// It suits a store whose Put checks for itself what an update must not lose.
+	WriteUnreadable bool
 }
 
 // GetCurrentValue fetches the current secret value for preview. A non-existent
@@ -49,14 +52,14 @@ func (u *UpdateUseCase) GetCurrentValue(ctx context.Context, name string) (strin
 // Execute runs the update use case. It updates an existing secret (new version
 // plus, when provided, description); if the secret doesn't exist it returns
 // ErrSecretNotFound. A read failure other than not-found is propagated unchanged
-// (never treated as "does not exist").
+// (never treated as "does not exist"), unless WriteUnreadable is set.
 func (u *UpdateUseCase) Execute(ctx context.Context, input UpdateInput) (*UpdateOutput, error) {
 	_, err := u.Store.Get(ctx, input.Name, provider.VersionRef{})
 
 	switch {
 	case errors.Is(err, provider.ErrNotFound):
 		return nil, fmt.Errorf("%w: %s", ErrSecretNotFound, input.Name)
-	case err != nil:
+	case err != nil && !u.WriteUnreadable:
 		return nil, err
 	}
 
