@@ -12,11 +12,11 @@ refinement StageLifecycleRefinesRequirements {
   }
 
   map item_stage[i: Item] = Known
-  map item_onRemote[i: Item] = remote != none
+  map item_existsOnRemote[i: Item] = remote != none
   map item_change[i: Item] = convert(change, entry)
-  map item_tagged[i: Item] = tag != NoTag
-  map item_valueTouched[i: Item] = entryForeign
-  map item_tagsTouched[i: Item] = tagForeign
+  map item_tagsStaged[i: Item] = tag != NoTag
+  map item_remoteChangedSinceValueStaged[i: Item] = entryForeign
+  map item_remoteChangedSinceTagsStaged[i: Item] = tagForeign
 
   action add(v) -> add(0)
   action edit(v) -> edit(0, entry != Create and remote == some(v))
