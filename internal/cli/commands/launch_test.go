@@ -102,10 +102,14 @@ func TestLaunchService(t *testing.T) {
 func TestRegisterLaunchMode_Launches(t *testing.T) {
 	t.Cleanup(func() { App = MakeApp() })
 
-	// Flags may fall back to env; keep the expected scopes independent of it.
-	for _, k := range []string{"GOOGLE_CLOUD_PROJECT", "AZURE_KEYVAULT_NAME", "AZURE_APPCONFIG_NAME", "AZURE_APPCONFIG_NAMESPACE"} {
-		t.Setenv(k, "")
+	// Flags may fall back to env, and a launch pins its scope there
+	// (pinLaunchScopeEnv). Clear it before each run so that no scope carries over.
+	clearScopeEnv := func() {
+		for _, k := range launchScopeEnv {
+			t.Setenv(k, "")
+		}
 	}
+	clearScopeEnv()
 
 	errLaunched := errors.New("launched")
 
@@ -173,6 +177,8 @@ func TestRegisterLaunchMode_Launches(t *testing.T) {
 		{[]string{"suve", "aws", "stage", "secret", "--fake-ui"}, provider.Scope{Provider: provider.ProviderAWS}, "secret"},
 		{[]string{"suve", "gcloud", "--project", "p", "stage", "--fake-ui"}, provider.GoogleCloudScope("p"), ""},
 	} {
+		clearScopeEnv()
+
 		gotScope, gotService = provider.Scope{}, "unset"
 		require.ErrorIs(t, App.Run(t.Context(), tt.args), errLaunched, "%v", tt.args)
 		assert.Equal(t, tt.scope, gotScope, "%v", tt.args)

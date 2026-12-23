@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 )
 
 // renderTUIWidth/renderTUIHeight size the emulator the TUI e2e helpers render
@@ -38,7 +38,7 @@ const (
 func renderTUIScreen(tb testing.TB, raw []byte) string {
 	tb.Helper()
 
-	e := vt.NewEmulator(renderTUIWidth, renderTUIHeight)
+	e := cvt.NewEmulator(renderTUIWidth, renderTUIHeight)
 
 	// Drain the emulator's reply pipe: capability queries make it write a response
 	// that would otherwise block forever with no reader. The responses touch no
