@@ -231,7 +231,7 @@ func TestApplyLeftover_RetryAfterPartialFailure(t *testing.T) {
 
 			if tt.wantConflict {
 				require.ErrorContains(t, err, "1 conflict(s) detected")
-				assert.Equal(t, []staging.EntryKey{{Name: applyLeftoverName}}, out.Conflicts)
+				assert.Equal(t, []usecase.ApplyConflict{{Key: staging.EntryKey{Name: applyLeftoverName}}}, out.Conflicts)
 
 				return
 			}

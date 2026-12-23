@@ -472,7 +472,9 @@ func TestApp_StagingApplyAll(t *testing.T) {
 
 		result, err := app.StagingApplyAll(false)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"Secrets Manager: taken"}, result.Conflicts)
+		require.Len(t, result.Conflicts, 1)
+		assert.Contains(t, result.Conflicts[0], "Secrets Manager: taken: ")
+		assert.Contains(t, result.Conflicts[0], "then edit it", "a staged create needs another way out (#1150)")
 		assert.Zero(t, result.EntrySucceeded)
 		assert.Empty(t, writes)
 

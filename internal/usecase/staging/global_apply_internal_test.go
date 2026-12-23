@@ -46,7 +46,7 @@ func TestGlobalApplyUseCase_ConflictBlocksEveryService(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "apply rejected: 1 conflict(s) detected")
 	assert.Equal(t, []GlobalApplyConflict{
-		{ServiceName: "Secrets Manager", Key: staging.EntryKey{Name: "my-secret"}},
+		{ServiceName: "Secrets Manager", ApplyConflict: ApplyConflict{Key: staging.EntryKey{Name: "my-secret"}}},
 	}, output.Conflicts)
 	assert.Empty(t, output.Services)
 

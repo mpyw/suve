@@ -475,7 +475,7 @@ func TestStaging_ApplyResultsGolden(t *testing.T) { //nolint:paralleltest // gol
 				{Name: "/app/web/NEW_FLAG", Status: "created", UnstageError: "keychain write failed"},
 			},
 			Tags:      []data.ApplyTagResult{{Name: "/app/api/DATABASE_URL", Error: "AccessDenied"}},
-			Conflicts: []string{"/app/api/REDIS_URL"},
+			Conflicts: []data.StagingConflict{{Label: "/app/api/REDIS_URL"}},
 		},
 	}
 

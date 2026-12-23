@@ -463,17 +463,17 @@ func TestStagingApplyAll_ConflictInOneServiceAppliesNothing(t *testing.T) {
 	}{
 		{
 			name: "secret conflicts", secretConflicts: true,
-			want: []StagingApplyResult{{ServiceLabel: "Secrets Manager", Conflicts: []string{"app/s"}}},
+			want: []StagingApplyResult{{ServiceLabel: "Secrets Manager", Conflicts: []StagingConflict{{Label: "app/s"}}}},
 		},
 		{
 			name: "param conflicts", paramConflicts: true,
-			want: []StagingApplyResult{{ServiceLabel: "Parameter Store", Conflicts: []string{"/app/p"}}},
+			want: []StagingApplyResult{{ServiceLabel: "Parameter Store", Conflicts: []StagingConflict{{Label: "/app/p"}}}},
 		},
 		{
 			name: "both conflict", paramConflicts: true, secretConflicts: true,
 			want: []StagingApplyResult{
-				{ServiceLabel: "Parameter Store", Conflicts: []string{"/app/p"}},
-				{ServiceLabel: "Secrets Manager", Conflicts: []string{"app/s"}},
+				{ServiceLabel: "Parameter Store", Conflicts: []StagingConflict{{Label: "/app/p"}}},
+				{ServiceLabel: "Secrets Manager", Conflicts: []StagingConflict{{Label: "app/s"}}},
 			},
 		},
 	}

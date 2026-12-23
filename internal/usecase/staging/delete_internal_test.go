@@ -520,7 +520,7 @@ func TestDeleteUseCase_Execute_KeepsStagedBase(t *testing.T) {
 			applyUC := &ApplyUseCase{Strategy: applyStrategy, Store: store}
 			output, err := applyUC.Execute(t.Context(), ApplyInput{})
 			require.Error(t, err)
-			assert.Equal(t, []staging.EntryKey{key}, output.Conflicts)
+			assert.Equal(t, []ApplyConflict{{Key: key}}, output.Conflicts)
 			assert.Empty(t, output.EntryResults)
 		})
 	}

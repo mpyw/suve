@@ -97,9 +97,20 @@ type StagingApplyResult struct {
 	ServiceLabel string
 	Entries      []ApplyEntryResult
 	Tags         []ApplyTagResult
-	// Conflicts are the labels of entries rejected because remote changed after
-	// staging (empty unless conflict detection tripped).
-	Conflicts []string
+	// Conflicts are the entries rejected because remote changed after staging
+	// (empty unless conflict detection tripped).
+	Conflicts []StagingConflict
+}
+
+// StagingConflict is one entry that remote changed after staging.
+type StagingConflict struct {
+	Label string
+	// Hint is the way out when ignoring conflicts does not help, else empty.
+	Hint string
+}
+
+func newStagingConflict(c stagingusecase.ApplyConflict) StagingConflict {
+	return StagingConflict{Label: c.Key.Label(), Hint: c.Hint()}
 }
 
 // StagingResetType mirrors the staging ResetUseCase's ResetResultType so the
@@ -350,8 +361,8 @@ func stagingConflictResults(
 ) []StagingApplyResult {
 	return lo.FilterMap(useCases, func(uc *stagingusecase.ApplyUseCase, _ int) (StagingApplyResult, bool) {
 		name := uc.Strategy.ServiceName()
-		keys := lo.FilterMap(conflicts, func(c stagingusecase.GlobalApplyConflict, _ int) (string, bool) {
-			return c.Key.Label(), c.ServiceName == name
+		keys := lo.FilterMap(conflicts, func(c stagingusecase.GlobalApplyConflict, _ int) (StagingConflict, bool) {
+			return newStagingConflict(c.ApplyConflict), c.ServiceName == name
 		})
 
 		return StagingApplyResult{ServiceLabel: labels[name], Conflicts: keys}, len(keys) > 0
@@ -363,8 +374,8 @@ func stagingConflictResults(
 func newStagingApplyResult(label string, out *stagingusecase.ApplyOutput) StagingApplyResult {
 	return StagingApplyResult{
 		ServiceLabel: label,
-		Conflicts: lo.Map(out.Conflicts, func(k staging.EntryKey, _ int) string {
-			return k.Label()
+		Conflicts: lo.Map(out.Conflicts, func(c stagingusecase.ApplyConflict, _ int) StagingConflict {
+			return newStagingConflict(c)
 		}),
 		Entries: lo.Map(out.EntryResults, func(r stagingusecase.ApplyEntryResult, _ int) ApplyEntryResult {
 			entry := ApplyEntryResult{

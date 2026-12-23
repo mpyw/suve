@@ -22,8 +22,9 @@ type GlobalApplyInput struct {
 // services staging the same (name, namespace) — e.g. an SSM param and a Secrets
 // Manager secret both named "foo" — are reported separately.
 type GlobalApplyConflict struct {
+	ApplyConflict
+
 	ServiceName string
-	Key         staging.EntryKey
 }
 
 // GlobalApplyOutput holds the result of the all-service apply use case.
@@ -89,15 +90,15 @@ func (u *GlobalApplyUseCase) Execute(ctx context.Context, input GlobalApplyInput
 		var checkErrs []error
 
 		for _, s := range staged {
-			keys, err := s.useCase.conflicts(ctx, s.entries, s.tags)
+			conflicts, err := s.useCase.conflicts(ctx, s.entries, s.tags)
 			if err != nil {
 				checkErrs = append(checkErrs, fmt.Errorf("%s: %w", s.output.ServiceName, err))
 
 				continue
 			}
 
-			for _, key := range keys {
-				output.Conflicts = append(output.Conflicts, GlobalApplyConflict{ServiceName: s.output.ServiceName, Key: key})
+			for _, c := range conflicts {
+				output.Conflicts = append(output.Conflicts, GlobalApplyConflict{ServiceName: s.output.ServiceName, ApplyConflict: c})
 			}
 		}
 

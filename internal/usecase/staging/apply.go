@@ -3,6 +3,7 @@ package staging
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/mpyw/suve/internal/maputil"
 	"github.com/mpyw/suve/internal/parallel"
+	"github.com/mpyw/suve/internal/provider"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store"
 )
@@ -59,6 +61,29 @@ type ApplyTagResult struct {
 	UnstageError error
 }
 
+// ApplyConflict is a staged item that somebody else changed since it was staged.
+type ApplyConflict struct {
+	// Key carries the namespace too, so callers can render the namespace badge.
+	Key staging.EntryKey
+	// Created is true for a staged create of a resource that exists by now.
+	Created bool
+}
+
+// applyCreatedHint is the way out of a staged create of a resource that exists.
+// An edit keeps the staged create, and ignoring conflicts cannot create it twice.
+const applyCreatedHint = "it was created after staging. Ignoring conflicts does not help: " +
+	"unstage it (in the CLI, reset NAME of its service), then edit it, and stage its tags again"
+
+// Hint tells how to go on when applying again with conflicts ignored does not
+// help. It is empty when it does.
+func (c ApplyConflict) Hint() string {
+	if c.Created {
+		return applyCreatedHint
+	}
+
+	return ""
+}
+
 // ApplyOutput holds the result of the apply use case.
 type ApplyOutput struct {
 	ServiceName string
@@ -71,10 +96,9 @@ type ApplyOutput struct {
 	TagResults   []ApplyTagResult
 	TagSucceeded int
 	TagFailed    int
-	// Conflicts carries the full EntryKey (name + namespace) of each conflicting
-	// entry so callers can render the namespace badge; empty namespace renders as
-	// the bare name.
-	Conflicts []staging.EntryKey
+	// Conflicts lists every conflict in (name, namespace) order. A non-empty list
+	// means nothing was applied.
+	Conflicts []ApplyConflict
 }
 
 // ApplyUseCase executes apply operations.
@@ -176,7 +200,7 @@ func (u *ApplyUseCase) staged(
 		nil
 }
 
-// conflicts returns the keys whose remote changed after staging, sorted by
+// conflicts returns the items whose remote changed after staging, sorted by
 // (name, namespace). Both value entries and tag changes carry a BaseModifiedAt;
 // a remote modified after that base time is a conflict for either kind. The
 // merged check fetches each remote once — even when a key has both a value and
@@ -186,13 +210,15 @@ func (u *ApplyUseCase) staged(
 // conflict-free, so nothing may be applied.
 func (u *ApplyUseCase) conflicts(
 	ctx context.Context, entries map[staging.EntryKey]staging.Entry, tags map[staging.EntryKey]staging.TagEntry,
-) ([]staging.EntryKey, error) {
+) ([]ApplyConflict, error) {
 	conflicts, err := staging.CheckEntryAndTagConflicts(ctx, u.strategyForNamespace, entries, tags)
 	if err != nil {
 		return nil, err
 	}
 
-	return staging.SortedEntryKeys(conflicts), nil
+	return lo.Map(staging.SortedEntryKeys(conflicts), func(key staging.EntryKey, _ int) ApplyConflict {
+		return ApplyConflict{Key: key, Created: entries[key].Operation == staging.OperationCreate}
+	}), nil
 }
 
 // strategyForNamespace returns the apply strategy scoped to the given namespace,
@@ -203,6 +229,19 @@ func (u *ApplyUseCase) strategyForNamespace(namespace string) (staging.ApplyStra
 	}
 
 	return u.StrategyFor(namespace)
+}
+
+// readable reports whether the resource can be edited. A secret without any
+// version exists, but an edit does not find it.
+func (u *ApplyUseCase) readable(ctx context.Context, key staging.EntryKey) bool {
+	strategy, err := u.strategyForNamespace(key.Namespace)
+	if err != nil {
+		return false
+	}
+
+	_, err = strategy.FetchLastModified(ctx, key.Name)
+
+	return err == nil
 }
 
 // applyConflictCheckError wraps a failed conflict check into the apply rejection
@@ -226,7 +265,7 @@ func (u *ApplyUseCase) applyEntries(ctx context.Context, service staging.Service
 	})
 
 	// Collect results
-	for key := range entries {
+	for key, entry := range entries {
 		result := results[key]
 		resultEntry := ApplyEntryResult{
 			Name:      key.Name,
@@ -237,6 +276,10 @@ func (u *ApplyUseCase) applyEntries(ctx context.Context, service staging.Service
 			resultEntry.Status = ApplyResultFailed
 			resultEntry.Error = result.Err
 			output.EntryFailed++
+
+			if entry.Operation == staging.OperationCreate && errors.Is(result.Err, provider.ErrAlreadyExists) && u.readable(ctx, key) {
+				resultEntry.Error = fmt.Errorf("%w (%s)", result.Err, applyCreatedHint)
+			}
 		} else {
 			switch result.Value {
 			case staging.OperationCreate:

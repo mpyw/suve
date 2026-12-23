@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/samber/lo"
 
 	"github.com/mpyw/suve/internal/tui/data"
 	"github.com/mpyw/suve/internal/tui/hit"
@@ -432,8 +433,12 @@ func (d *applyDialog) writeServiceResults(b *strings.Builder, res data.StagingAp
 	}
 
 	for _, c := range res.Conflicts {
-		b.WriteString(d.fit(d.styles.Banner.Render("⚠ conflict: "+c+
-			" was modified remotely after staging — re-apply with \"Ignore conflicts\" to overwrite.")) + "\n")
+		reason := " was modified remotely after staging — re-apply with \"Ignore conflicts\" to overwrite."
+		if c.Hint != "" {
+			reason = " — " + c.Hint + "."
+		}
+
+		b.WriteString(d.fit(d.styles.Banner.Render("⚠ conflict: "+c.Label+reason)) + "\n")
 	}
 
 	for _, e := range res.Entries {
@@ -490,7 +495,15 @@ func (d *applyDialog) summary() string {
 
 	switch {
 	case d.rejected():
-		return fmt.Sprintf("Apply rejected: %d conflict(s). Re-apply with Ignore conflicts to overwrite.", conflicts)
+		rejected := fmt.Sprintf("Apply rejected: %d conflict(s).", conflicts)
+
+		for _, res := range d.results {
+			if lo.SomeBy(res.Conflicts, func(c data.StagingConflict) bool { return c.Hint == "" }) {
+				return rejected + " Re-apply with Ignore conflicts to overwrite."
+			}
+		}
+
+		return rejected
 	case failed > 0:
 		return fmt.Sprintf("Applied %d, failed %d.", applied, failed)
 	default:

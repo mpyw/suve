@@ -580,6 +580,7 @@ func TestGlobalApply_ConflictDetection_CreateConflict(t *testing.T) {
 	err := r.run(t.Context())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "conflict(s) detected")
+	assert.NotContains(t, err.Error(), "--ignore-conflicts", "it cannot create the parameter twice (#1150)")
 	assert.Contains(t, errBuf.String(), "conflict detected for /app/new-param")
 }
 
