@@ -1,0 +1,416 @@
+fsl 5
+// What staging, and writing without it, promise for one resource. Review this file; the layers below
+// are checked against it.
+//
+//   change   the staged value change: none, or a create, update or delete
+//   tagged   a tag change is staged
+//   onRemote the resource exists at the provider
+//   valueTouched, tagsTouched
+//            the resource was written outside staging, by the user or by
+//            somebody else, after that change was staged
+requirements StagedChanges {
+  enum Change { Nothing, Creating, Updating, Deleting }
+  actor User, Others
+
+  entity Item {
+    onRemote: Bool = false
+    change: Change = Nothing
+    tagged: Bool = false
+    valueTouched: Bool = false
+    tagsTouched: Bool = false
+    lifecycle Known -> Known
+  }
+
+  // --- commands ---------------------------------------------------------------
+
+  event add = User adds Item in Known
+    set change = Creating
+  // same: the given value is the one at the provider.
+  event edit = User edits Item with same: Bool in Known
+    set change = if change == Creating then Creating else if input same then Nothing else Updating,
+        valueTouched = if input same then false else valueTouched
+  // reset NAME#VERSION stages an old value. same: it is the one at the provider.
+  event restore = User restores Item with same: Bool in Known
+    set change = if change == Creating then Creating else if input same then Nothing else Updating,
+        valueTouched = if input same then false else valueTouched
+  event delete = User deletes Item in Known
+    set change = if change == Creating then Nothing else Deleting,
+        tagged = false,
+        tagsTouched = false
+  event reset = User resets Item in Known
+    set change = Nothing,
+        valueTouched = false,
+        tagged = if change == Nothing or change == Creating then false else tagged,
+        tagsTouched = if change == Nothing or change == Creating then false else tagsTouched
+  // reset --all
+  event drop = User drops Item in Known
+    set change = Nothing,
+        valueTouched = false,
+        tagged = false,
+        tagsTouched = false
+  // keeps: a tag change is staged afterwards. An untag can take the last one back.
+  event tag = User tags Item with keeps: Bool in Known
+    set tagged = input keeps,
+        tagsTouched = if input keeps then tagsTouched else false
+  // stage diff. same: somebody else already wrote the staged value. The tags of a
+  // create that is taken back then belong to the resource the user was shown.
+  event review = User reviews Item with same: Bool in Known
+    set change = if input same or (not onRemote and change != Creating) then Nothing else change,
+        valueTouched = if input same or not onRemote then false else valueTouched,
+        tagged = if not onRemote and change != Creating then false else tagged,
+        tagsTouched = if change == Creating then not input same and tagsTouched else onRemote and tagsTouched
+  // valueDone, tagsDone: which of the staged changes the provider accepted.
+  // forced: --ignore-conflicts. holds: the provider holds the staged value
+  // afterwards, so there is no other value left to protect.
+  event apply = User applies Item with valueDone: Bool, tagsDone: Bool, forced: Bool, holds: Bool in Known
+    set onRemote = if input valueDone then change != Deleting else onRemote,
+        change = if input valueDone then Nothing else change,
+        valueTouched = if input valueDone or input holds then false else valueTouched,
+        tagged = if input tagsDone then false else tagged,
+        tagsTouched = if input tagsDone or input holds then false else tagsTouched
+
+  // --- commands that skip staging ---------------------------------------------
+
+  event directCreate = User creates Item in Known
+    set onRemote = true,
+        valueTouched = change == Updating or change == Deleting,
+        tagsTouched = tagged
+  event directUpdate = User updates Item in Known
+    set onRemote = true,
+        valueTouched = change == Updating or change == Deleting,
+        tagsTouched = tagged
+  event directDelete = User removes Item in Known
+    set onRemote = false,
+        valueTouched = false,
+        tagsTouched = false
+  // reported: the provider's modified time moves with a tag write.
+  event directTag = User labels Item with reported: Bool in Known
+    set valueTouched = if input reported then change == Updating or change == Deleting else valueTouched,
+        tagsTouched = if input reported then tagged else tagsTouched
+
+  // --- other people -----------------------------------------------------------
+
+  fault event write = Others write Item in Known
+    set onRemote = true,
+        valueTouched = change == Updating or change == Deleting,
+        tagsTouched = tagged
+  fault event remove = Others remove Item in Known
+    set onRemote = false,
+        valueTouched = false,
+        tagsTouched = false
+  fault event label = Others label Item with reported: Bool in Known
+    set valueTouched = if input reported then change == Updating or change == Deleting else valueTouched,
+        tagsTouched = if input reported then tagged else tagsTouched
+
+  // --- rules ------------------------------------------------------------------
+
+  rule REQ-STAGE-001 "Only a resource that does not exist can be added" {
+    allow User adds Item only when not onRemote and (change == Nothing or change == Creating)
+  }
+  rule REQ-STAGE-002 "Only a resource that exists, or is about to, can be edited, deleted or tagged" {
+    allow User edits Item only when onRemote or change == Creating
+    allow User deletes Item only when onRemote or change == Creating
+    allow User tags Item only when onRemote or change == Creating
+    allow User restores Item only when onRemote
+  }
+  rule REQ-STAGE-003 "A staged delete is reset before anything else is staged" {
+    never User edits Item when change == Deleting
+    never User restores Item when change == Deleting
+    never User tags Item when change == Deleting
+    DeleteHasNoTags: always Item in Known has (change != Deleting or not tagged)
+  }
+  rule REQ-STAGE-004 "Apply never overwrites what was written outside staging after the change was staged" {
+    never User applies Item when (valueTouched or tagsTouched) and not input forced
+    never User applies Item when change == Creating and onRemote and not input forced
+    OnlyWhatExistsIsTouched: always Item in Known has (onRemote or not (valueTouched or tagsTouched))
+    OnlyStagedValuesAreTouched: always Item in Known has (not valueTouched or change == Updating or change == Deleting)
+    OnlyStagedTagsAreTouched: always Item in Known has (not tagsTouched or tagged)
+  }
+  rule REQ-STAGE-005 "A tag change is applied only to a resource that exists" {
+    never User applies Item when input tagsDone and not tagged
+    never User applies Item when input tagsDone and not onRemote and not (input valueDone and change == Creating)
+  }
+  rule REQ-STAGE-007 "Apply does what was staged, even when it is forced" {
+    never User applies Item when input valueDone and change == Nothing
+    never User applies Item when input valueDone and change == Creating and onRemote
+    never User applies Item when input valueDone and change == Updating and not onRemote
+    never User applies Item when input holds and not (change == Creating or change == Updating)
+  }
+  rule REQ-STAGE-008 "Tags wait for the value change of their resource" {
+    never User applies Item when input tagsDone and change != Nothing and not input valueDone
+  }
+  rule REQ-STAGE-006 "A review takes back a change that has nothing left to do" {
+    allow User reviews Item only when not input same or (onRemote and (change == Creating or change == Updating))
+  }
+  rule REQ-DIRECT-001 "Without staging, only a missing resource is created, and only an existing one is changed" {
+    allow User creates Item only when not onRemote
+    allow User updates Item only when onRemote
+    allow User removes Item only when onRemote
+    allow User labels Item only when onRemote
+    allow Others remove Item only when onRemote
+    allow Others label Item only when onRemote
+  }
+
+  // --- examples ---------------------------------------------------------------
+
+  scenario AC-STAGE-001 "A new resource is created together with its tags" {
+    User adds i1
+    User tags i1 with keeps true
+    User applies i1 with valueDone true, tagsDone true, forced false, holds true
+    then i1.onRemote and i1.change == Nothing and not i1.tagged
+  }
+  scenario AC-STAGE-002 "Editing back to the current value takes the edit back" {
+    Others write i1
+    User edits i1 with same false
+    User edits i1 with same true
+    then i1.change == Nothing
+  }
+  scenario AC-STAGE-003 "Dropping a staged create drops its tags" {
+    User adds i1
+    User tags i1 with keeps true
+    User deletes i1
+    then i1.change == Nothing and not i1.tagged
+  }
+  scenario AC-STAGE-004 "When the tags fail after the value was written, apply can be run again" {
+    Others write i1
+    User tags i1 with keeps true
+    User edits i1 with same false
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then i1.change == Nothing and not i1.tagged
+  }
+  scenario AC-STAGE-005 "A review drops everything staged on a resource that is gone" {
+    Others write i1
+    User edits i1 with same false
+    User tags i1 with keeps true
+    Others remove i1
+    User reviews i1 with same false
+    then i1.change == Nothing and not i1.tagged
+  }
+
+  scenario AC-DIRECT-001 "A direct write keeps what is staged" {
+    Others write i1
+    User edits i1 with same false
+    User tags i1 with keeps true
+    User updates i1
+    then i1.change == Updating and i1.tagged
+  }
+  scenario AC-DIRECT-002 "After a conflict with a direct write, a reset clears the way" {
+    Others write i1
+    User edits i1 with same false
+    User updates i1
+    User resets i1
+    User edits i1 with same false
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    then i1.change == Nothing
+  }
+  // A known limit: some providers do not report a tag write.
+  scenario AC-DIRECT-003 "A tag write that the provider does not report does not stop apply" {
+    Others write i1
+    User tags i1 with keeps true
+    User labels i1 with reported false
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then not i1.tagged
+  }
+
+  forbidden FB-DIRECT-001 "Staged changes are not applied over the user's own direct write" {
+    Others write i1
+    User edits i1 with same false
+    User updates i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    then rejected
+  }
+  forbidden FB-DIRECT-002 "An existing resource is not created" {
+    Others write i1
+    User creates i1
+    then rejected
+  }
+  forbidden FB-DIRECT-003 "A missing resource is not updated" {
+    User updates i1
+    then rejected
+  }
+  forbidden FB-DIRECT-004 "A missing resource is not deleted" {
+    User removes i1
+    then rejected
+  }
+  forbidden FB-DIRECT-005 "A missing resource is not tagged" {
+    User labels i1 with reported true
+    then rejected
+  }
+
+  scenario AC-STAGE-006 "A forced apply overwrites a later write" {
+    Others write i1
+    User edits i1 with same false
+    Others write i1
+    User applies i1 with valueDone true, tagsDone false, forced true, holds true
+    then i1.change == Nothing
+  }
+  scenario AC-STAGE-007 "A reset of an update keeps its tags, and a second one drops them" {
+    Others write i1
+    User edits i1 with same false
+    User tags i1 with keeps true
+    User resets i1
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then i1.change == Nothing and not i1.tagged
+  }
+  scenario AC-STAGE-008 "A resource that is already gone counts as deleted" {
+    Others write i1
+    User deletes i1
+    Others remove i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds false
+    then not i1.onRemote and i1.change == Nothing
+  }
+  scenario AC-STAGE-009 "An old version is staged like an edit" {
+    Others write i1
+    User restores i1 with same false
+    then i1.change == Updating
+  }
+  scenario AC-STAGE-010 "Tags of a create that somebody else made are applied after a review" {
+    User adds i1
+    User tags i1 with keeps true
+    Others write i1
+    User reviews i1 with same true
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then i1.change == Nothing and not i1.tagged
+  }
+
+  forbidden FB-STAGE-001 "An existing resource is not added" {
+    Others write i1
+    User adds i1
+    then rejected
+  }
+  forbidden FB-STAGE-002 "A resource that does not exist is not deleted" {
+    User deletes i1
+    then rejected
+  }
+  forbidden FB-STAGE-003 "A resource staged for deletion takes no tags" {
+    Others write i1
+    User deletes i1
+    User tags i1 with keeps true
+    then rejected
+  }
+  forbidden FB-STAGE-004 "An edit does not overwrite a later write by somebody else" {
+    Others write i1
+    User edits i1 with same false
+    Others write i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    then rejected
+  }
+  forbidden FB-STAGE-005 "A create does not overwrite a resource somebody else created" {
+    User adds i1
+    Others write i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    then rejected
+  }
+  forbidden FB-STAGE-006 "Tags left over from a failed apply do not ignore a later write by somebody else" {
+    User adds i1
+    User tags i1 with keeps true
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    Others write i1
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-007 "Tagging again does not accept a resource that somebody else created" {
+    User adds i1
+    User tags i1 with keeps true
+    Others write i1
+    User tags i1 with keeps true
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-008 "A write after the review still blocks the tags" {
+    User adds i1
+    User tags i1 with keeps true
+    Others write i1
+    User reviews i1 with same true
+    Others write i1
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-009 "An update does not bring back a deleted resource" {
+    Others write i1
+    User edits i1 with same false
+    Others remove i1
+    User applies i1 with valueDone true, tagsDone false, forced true, holds true
+    then rejected
+  }
+  forbidden FB-STAGE-010 "A forced create does not overwrite" {
+    User adds i1
+    Others write i1
+    User applies i1 with valueDone true, tagsDone false, forced true, holds true
+    then rejected
+  }
+  forbidden FB-STAGE-011 "Tags are not applied when the value failed" {
+    Others write i1
+    User edits i1 with same false
+    User tags i1 with keeps true
+    User applies i1 with valueDone false, tagsDone true, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-012 "Tags are not applied to a resource that is gone" {
+    Others write i1
+    User tags i1 with keeps true
+    Others remove i1
+    User applies i1 with valueDone false, tagsDone true, forced true, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-013 "A resource that does not exist is not edited" {
+    User edits i1 with same false
+    then rejected
+  }
+  forbidden FB-STAGE-014 "A resource that does not exist is not tagged" {
+    User tags i1 with keeps true
+    then rejected
+  }
+  forbidden FB-STAGE-015 "An update of a resource that is gone takes no tags" {
+    Others write i1
+    User edits i1 with same false
+    Others remove i1
+    User tags i1 with keeps true
+    then rejected
+  }
+  forbidden FB-STAGE-016 "A resource staged for deletion is not edited" {
+    Others write i1
+    User deletes i1
+    User edits i1 with same false
+    then rejected
+  }
+  forbidden FB-STAGE-017 "A delete does not remove a later write" {
+    Others write i1
+    User deletes i1
+    Others write i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-018 "Editing again does not accept a later write" {
+    Others write i1
+    User edits i1 with same false
+    Others write i1
+    User edits i1 with same false
+    User applies i1 with valueDone true, tagsDone false, forced false, holds true
+    then rejected
+  }
+  forbidden FB-STAGE-019 "Turning an update into a delete does not accept a later write" {
+    Others write i1
+    User edits i1 with same false
+    Others write i1
+    User deletes i1
+    User applies i1 with valueDone true, tagsDone false, forced false, holds false
+    then rejected
+  }
+  forbidden FB-STAGE-020 "A review takes back nothing that differs from the provider" {
+    Others write i1
+    User deletes i1
+    User reviews i1 with same true
+    then rejected
+  }
+  forbidden FB-STAGE-021 "A resource staged for deletion is not restored" {
+    Others write i1
+    User deletes i1
+    User restores i1 with same false
+    then rejected
+  }
+}
+verify {
+  instances Item = 1
+}

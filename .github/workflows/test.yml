@@ -56,6 +56,22 @@ jobs:
           use_oidc: true
         continue-on-error: true
 
+  spec:
+    name: Formal Specification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up toolchain (mise)
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: "gitlab:fsl-lang/fsl"
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the specification
+        run: mise run spec
+
   gui-go-test:
     name: GUI Go Test
     runs-on: ubuntu-latest

@@ -79,6 +79,29 @@ The `declscope-authoring` and `declscope-adoption` skills are vendored from the 
 - **GUI**: `internal/gui/frontend/tests` uses Playwright (`npm run test` / `npm run test:ui` from that directory).
 - User-visible behavior is expected at all three layers (Go unit + e2e + GUI Playwright) where applicable.
 - Test helpers use `github.com/samber/lo` (pointer helpers) and `github.com/stretchr/testify` (assertions).
+- **Formal specification**: `spec/` describes the staging of one resource, and unit tests replay it on the real code. See below.
+
+## Formal specification of staging
+
+`spec/` is written in [FSL](https://gitlab.com/fsl-lang/fsl) and checked with `fslc`, which mise installs.
+
+| File | Role |
+|------|------|
+| `spec/requirements/staging.fsl` | What staging promises: rules, examples and forbidden sequences. Review this file first |
+| `spec/design/staging.fsl` | How the use cases behave, one action per use case, with the claims that must hold in every state |
+| `spec/design/staging_refines_requirements.fsl` | Maps the design to the requirements |
+| `spec/design/staging.tsv` | Generated: every reachable state, and where every action leads |
+
+Each step is checked against the one before it:
+
+1. `mise spec` proves the requirements and the design, and that the design allows nothing that the requirements forbid. It also fails when the table is not current. It is a CI job of its own.
+2. `TestLifecycle_MatchesSpec` in `internal/usecase/staging` replays every row of the table on the real use cases, for the staging strategy of each service and every way to apply. It is part of `mise test` and does not need `fslc`.
+
+To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new action also needs a case in `lifecycle_test.go`.
+
+The specification covers one resource with two values and one tag key, and leaves out what the `ASSUME-` lines at the top of the design name. Several keys, import and export, attributes such as the value type, and store failures have ordinary tests only. The second step compares one direction: a design that refuses too much would still pass, which the examples in the requirements and `OnlyUnseenWritesConflict` guard against.
+
+The `fsl`, `fsl-verify`, `fsl-requirements`, `fsl-design` and `fsl-from-code` skills are vendored unchanged from the FSL release that `mise.toml` pins (Apache-2.0). Replace them on each bump. They link to other FSL skills that are not vendored.
 
 ## Skills & docs
 

@@ -27,6 +27,10 @@ nfpm = "2.41.1"
 "go:github.com/wailsapp/wails/v3/cmd/wails3" = { version = "3.1.0", install_env = { CGO_ENABLED = "0" } }
 # Reports production dead code; run via the `deadcode` task (deadcode lint gate).
 "go:golang.org/x/tools/cmd/deadcode" = "0.49.0"
+# Checks the formal specification in spec/; run via the `spec` task. Its release
+# has no build for macOS on Intel. The fsl skills in .agents/skills are vendored
+# from the same version.
+"gitlab:fsl-lang/fsl" = { version = "5.5.0", asset_pattern = "fslc-{{os()}}-{{arch()}}", bin = "fslc", os = ["linux", "windows", "macos/arm64"] }
 
 # =============================================================================
 # Tasks (run with `mise run <task>`, or `mise <task>` — no name collides with a
@@ -108,6 +112,14 @@ run = [
   "mise run deadcode",
   "bash .github/scripts/check-declscope.sh",
 ]
+
+[tasks.spec]
+description = "Prove the formal specification of staging in spec/, and check that its transition table is current"
+run = "python3 spec/tools/check.py"
+
+[tasks.spec-table]
+description = "Regenerate spec/design/staging.tsv, which TestLifecycle_MatchesSpec replays on the real code"
+run = "python3 spec/tools/check.py --write"
 
 [tasks.tidy-check]
 description = "Fail if go.mod/go.sum of the root module or the gui/ module is not tidy (prints the diff), or if the Go version pins drift from go.mod"
