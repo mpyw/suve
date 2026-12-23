@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/samber/lo"
+
 	"github.com/mpyw/suve/internal/maputil"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store"
@@ -24,6 +26,11 @@ type TagInput struct {
 // TagOutput holds the result of the tag staging use case.
 type TagOutput struct {
 	Name string
+	// Skipped is true when the resource already has every given tag, so none of
+	// them is staged.
+	Skipped bool
+	// Unstaged is true when that took back a staged change of one of them.
+	Unstaged bool
 }
 
 // TagUseCase executes tag staging operations.
@@ -39,6 +46,8 @@ type tagContext struct {
 	entryState     transition.EntryState
 	stagedTags     transition.StagedTags
 	baseModifiedAt *time.Time
+	// remoteTags are the tags at the provider, nil when they are not known.
+	remoteTags map[string]string
 }
 
 // Tag adds or updates tags on a staged resource.
@@ -52,23 +61,31 @@ func (u *TagUseCase) Tag(ctx context.Context, input TagInput) (*TagOutput, error
 		return nil, err
 	}
 
-	// Build tag action
-	// CurrentRemoteTags is nil to disable auto-skip (conservative approach)
-	// TODO: Extend Strategy interface to fetch current tags for proper auto-skip
 	action := transition.TagActionTag{
 		Tags:              input.Tags,
-		CurrentRemoteTags: nil,
+		CurrentRemoteTags: tc.remoteTags,
+	}
+
+	// The tags of a staged create are for a resource that does not exist yet.
+	if _, isCreate := tc.entryState.StagedState.(transition.EntryStagedStateCreate); isCreate {
+		action.CurrentRemoteTags = nil
 	}
 
 	// Execute the transition
 	executor := transition.NewExecutor(u.Store)
 
-	_, err = executor.ExecuteTag(ctx, tc.service, tc.key, tc.entryState, tc.stagedTags, action, tc.baseModifiedAt)
+	result, err := executor.ExecuteTag(ctx, tc.service, tc.key, tc.entryState, tc.stagedTags, action, tc.baseModifiedAt)
 	if err != nil {
 		return nil, err
 	}
 
-	return &TagOutput{Name: tc.key.Name}, nil
+	skipped := lo.NoneBy(lo.Keys(input.Tags), result.NewStagedTags.Has)
+
+	return &TagOutput{
+		Name:     tc.key.Name,
+		Skipped:  skipped,
+		Unstaged: skipped && lo.SomeBy(lo.Keys(input.Tags), tc.stagedTags.Has),
+	}, nil
 }
 
 // Untag removes tags from a staged resource.
@@ -82,9 +99,13 @@ func (u *TagUseCase) Untag(ctx context.Context, input UntagInput) (*UntagOutput,
 		return nil, err
 	}
 
-	// For CREATE, use empty set (no remote tags) to enable auto-skip
-	// For others, use nil to disable auto-skip (conservative approach)
+	// nil when the tags are not known: then the removal is staged.
 	var currentRemoteTagKeys maputil.Set[string]
+	if tc.remoteTags != nil {
+		currentRemoteTagKeys = maputil.NewSet(lo.Keys(tc.remoteTags)...)
+	}
+
+	// A resource that does not exist yet has no tags.
 	if _, isCreate := tc.entryState.StagedState.(transition.EntryStagedStateCreate); isCreate {
 		currentRemoteTagKeys = maputil.NewSet[string]()
 	}
@@ -98,12 +119,19 @@ func (u *TagUseCase) Untag(ctx context.Context, input UntagInput) (*UntagOutput,
 	// Execute the transition
 	executor := transition.NewExecutor(u.Store)
 
-	_, err = executor.ExecuteTag(ctx, tc.service, tc.key, tc.entryState, tc.stagedTags, action, tc.baseModifiedAt)
+	result, err := executor.ExecuteTag(ctx, tc.service, tc.key, tc.entryState, tc.stagedTags, action, tc.baseModifiedAt)
 	if err != nil {
 		return nil, err
 	}
 
-	return &UntagOutput{Name: tc.key.Name}, nil
+	keys := input.TagKeys.Values()
+	skipped := lo.NoneBy(keys, result.NewStagedTags.Has)
+
+	return &UntagOutput{
+		Name:     tc.key.Name,
+		Skipped:  skipped,
+		Unstaged: skipped && lo.SomeBy(keys, tc.stagedTags.Has),
+	}, nil
 }
 
 // loadTagContext loads common context needed for both Tag and Untag operations.
@@ -119,13 +147,13 @@ func (u *TagUseCase) loadTagContext(ctx context.Context, inputName, namespace st
 	key := staging.EntryKey{Name: name, Namespace: namespace}
 
 	// Fetch the remote resource to check existence and get base modified time
-	currentValue, remoteBaseModifiedAt, err := u.fetchRemoteCurrentValue(ctx, name)
+	remote, err := u.fetchRemote(ctx, name)
 	if err != nil {
 		return nil, err
 	}
 
 	// Load current entry state with CurrentValue for existence check in reducer.
-	entryState, err := transition.LoadEntryState(ctx, u.Store, service, key, currentValue)
+	entryState, err := transition.LoadEntryState(ctx, u.Store, service, key, remote.value)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +166,7 @@ func (u *TagUseCase) loadTagContext(ctx context.Context, inputName, namespace st
 
 	// Use the remote base modified time if we don't have one yet
 	if baseModifiedAt == nil {
-		baseModifiedAt = remoteBaseModifiedAt
+		baseModifiedAt = remote.modified
 	}
 
 	return &tagContext{
@@ -147,26 +175,32 @@ func (u *TagUseCase) loadTagContext(ctx context.Context, inputName, namespace st
 		entryState:     entryState,
 		stagedTags:     stagedTags,
 		baseModifiedAt: baseModifiedAt,
+		remoteTags:     remote.tags,
 	}, nil
 }
 
-// fetchRemoteCurrentValue fetches the current value from the remote store.
-// Returns (value, lastModified, nil) if resource exists, (nil, nil, nil) if not found.
-func (u *TagUseCase) fetchRemoteCurrentValue(ctx context.Context, name string) (*string, *time.Time, error) {
+// tagRemote is the resource at the provider. Every field is nil when it does not
+// exist.
+type tagRemote struct {
+	value    *string
+	modified *time.Time
+	tags     map[string]string // nil also when they are not known
+}
+
+func (u *TagUseCase) fetchRemote(ctx context.Context, name string) (tagRemote, error) {
 	result, err := u.Strategy.FetchCurrentValue(ctx, name)
 	if err != nil {
-		// If resource doesn't exist, return nil
 		if notFoundErr := (*staging.ResourceNotFoundError)(nil); errors.As(err, &notFoundErr) {
-			return nil, nil, nil
+			return tagRemote{}, nil
 		}
 
-		return nil, nil, err
+		return tagRemote{}, err
 	}
 
-	var baseModifiedAt *time.Time
+	remote := tagRemote{value: &result.Value, tags: result.Tags}
 	if !result.LastModified.IsZero() {
-		baseModifiedAt = &result.LastModified
+		remote.modified = &result.LastModified
 	}
 
-	return &result.Value, baseModifiedAt, nil
+	return remote, nil
 }

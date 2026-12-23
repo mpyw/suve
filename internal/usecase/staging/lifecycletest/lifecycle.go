@@ -359,6 +359,9 @@ func (w *World) get(ref provider.VersionRef) (*domain.Entry, error) {
 	}
 
 	entry := *w.remote
+	entry.TagsKnown = true
+	entry.Tags = lo.MapToSlice(w.tags, func(k, v string) domain.Tag { return domain.Tag{Key: k, Value: v} })
+
 	if ref.ID() != "" {
 		entry.Value = strings.TrimPrefix(ref.ID(), Version)
 	}
@@ -511,6 +514,7 @@ func (w *World) observe(t *testing.T) map[string]string {
 
 	got := map[string]string{
 		"remote":     lifecycleNone,
+		"remoteTag":  "Absent",
 		"entry":      "NotStaged",
 		"draft":      lifecycleNone,
 		"tag":        "NoTag",
@@ -521,6 +525,10 @@ func (w *World) observe(t *testing.T) map[string]string {
 
 	if w.remote != nil {
 		got["remote"] = w.remote.Value
+	}
+
+	if value, ok := w.tags[TagKey]; ok {
+		got["remoteTag"] = lo.Ternary(value == TagValue, "Mine", "Theirs")
 	}
 
 	if hasEntry {

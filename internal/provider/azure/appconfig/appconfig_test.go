@@ -213,6 +213,7 @@ func TestGet_NoTags(t *testing.T) {
 	entry, err := store.Get(t.Context(), "app/timeout", provider.VersionRef{})
 	require.NoError(t, err)
 	assert.Nil(t, entry.Tags)
+	assert.True(t, entry.TagsKnown)
 }
 
 func TestGet_Error(t *testing.T) {

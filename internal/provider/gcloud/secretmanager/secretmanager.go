@@ -223,6 +223,7 @@ func (s *Store) Get(ctx context.Context, name string, ref provider.VersionRef) (
 		Name: s.secretPath(name),
 	}); serr == nil && sec != nil {
 		entry.Tags = mapLabels(sec.GetLabels())
+		entry.TagsKnown = true
 		entry.Description = sec.GetAnnotations()[descriptionAnnotation]
 	}
 

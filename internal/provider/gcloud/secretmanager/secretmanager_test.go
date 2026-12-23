@@ -698,6 +698,16 @@ func TestGet_BestEffortMetadata(t *testing.T) {
 	assert.Equal(t, "7", entry.Version.ID)
 	assert.Nil(t, entry.Version.Created)
 	assert.Nil(t, entry.Tags)
+	assert.True(t, entry.TagsKnown, "the secret was read and has no labels")
+
+	m.getFunc = func(_ context.Context, _ *secretmanagerpb.GetSecretRequest) (*secretmanagerpb.Secret, error) {
+		return nil, errBoom
+	}
+
+	entry, err = store.Get(t.Context(), "my-secret", provider.VersionRef{})
+	require.NoError(t, err)
+	assert.Nil(t, entry.Tags)
+	assert.False(t, entry.TagsKnown, "a failed read is not a secret without labels")
 }
 
 func TestHistory_Error(t *testing.T) {

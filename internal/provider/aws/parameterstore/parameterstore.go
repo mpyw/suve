@@ -151,6 +151,7 @@ func (s *Store) Get(ctx context.Context, name string, ref provider.VersionRef) (
 		ResourceId:   p.Name,
 	})
 	if err == nil && tagsOutput != nil {
+		entry.TagsKnown = true
 		entry.Tags = lo.Map(tagsOutput.TagList, func(t types.Tag, _ int) domain.Tag {
 			return domain.Tag{Key: aws.ToString(t.Key), Value: aws.ToString(t.Value)}
 		})

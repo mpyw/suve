@@ -196,6 +196,7 @@ func (s *versionedStrategy[H]) FetchCurrentValue(ctx context.Context, name strin
 	return &EditFetchResult{
 		Value:        entry.Value,
 		LastModified: lo.FromPtr(entry.Modified),
+		Tags:         fetchCurrentTags(entry),
 	}, nil
 }
 

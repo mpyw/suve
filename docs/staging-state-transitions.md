@@ -193,7 +193,7 @@ Tags are tracked with two sets:
 | `untag key` | key not on remote | Auto-skip |
 | `untag key` | key in ToSet | Remove from ToSet, add to ToUnset if on remote |
 
-The commands do not skip yet: they do not read the remote's tags, so `tag` with the current value and `untag` of a missing key stay staged. Applying them changes nothing.
+The commands compare with the resource's current tags. When suve may not read the tags, nothing is skipped: the change is staged, and applying it can change nothing. A resource staged as Create has no tags yet, so `tag` always stages there, and `untag` only takes back a staged tag. A skipped tag is not staged, so applying to Azure Key Vault with `--no-keep-tags` drops it with the others.
 
 ### Delete-Staged Restriction
 

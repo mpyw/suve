@@ -138,12 +138,13 @@ func (s *Store) Get(ctx context.Context, name string, _ provider.VersionRef) (*d
 	}
 
 	return &domain.Entry{
-		Name:     name,
-		Value:    lo.FromPtr(resp.Value),
-		Type:     domain.ValueTypePlaintext,
-		Version:  domain.Version{},
-		Tags:     mapTags(resp.Tags),
-		Modified: resp.LastModified,
+		Name:      name,
+		Value:     lo.FromPtr(resp.Value),
+		Type:      domain.ValueTypePlaintext,
+		Version:   domain.Version{},
+		Tags:      mapTags(resp.Tags),
+		TagsKnown: true,
+		Modified:  resp.LastModified,
 	}, nil
 }
 

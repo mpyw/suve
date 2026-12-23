@@ -97,6 +97,10 @@ type Entry struct {
 	Description string
 	// Tags are the labels attached to the entry.
 	Tags []Tag
+	// TagsKnown is true when the provider returned Tags. Some providers read them in
+	// a second call whose failure does not fail the read, and then no tags and
+	// unknown tags look the same.
+	TagsKnown bool
 	// Modified is the last-modified time, if known.
 	Modified *time.Time
 	// Extra holds provider-populated, display-only metadata (e.g. an AWS

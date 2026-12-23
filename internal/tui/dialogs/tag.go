@@ -411,7 +411,7 @@ func (d *tagForm) onResult(msg mutationResultMsg) (Model, tea.Cmd) {
 		return d, d.rebuildForm()
 	}
 
-	return d, doneCmd(d.service, tagStatus(d.remove, d.staged), d.staged)
+	return d, doneCmd(d.service, tagStatus(d.remove, d.staged, msg.outcome), d.staged)
 }
 
 // header renders the dialog title, wrapping the entry name to the dialog width so
@@ -449,7 +449,14 @@ func (d *tagForm) footer() string {
 }
 
 // tagStatus voices the tag outcome.
-func tagStatus(remove, staged bool) string {
+func tagStatus(remove, staged bool, o data.WriteOutcome) string {
+	switch {
+	case o.Skipped:
+		return "No change — same as the current tags; nothing staged."
+	case o.Unstaged:
+		return "Reverted to the current tags — change auto-unstaged."
+	}
+
 	verb := "tag add"
 	if remove {
 		verb = "tag removal"

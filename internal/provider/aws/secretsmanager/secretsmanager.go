@@ -284,6 +284,7 @@ func (s *Store) Get(ctx context.Context, name string, ref provider.VersionRef) (
 	if err == nil && desc != nil {
 		entry.Description = aws.ToString(desc.Description)
 		entry.Tags = mapTags(desc.Tags)
+		entry.TagsKnown = true
 	}
 
 	return entry, nil

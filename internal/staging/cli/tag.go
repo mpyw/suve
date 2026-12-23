@@ -48,7 +48,14 @@ func (r *tagRunner) run(ctx context.Context, opts tagOptions) error {
 		return err
 	}
 
-	output.Success(r.stdout, "Staged tags for: %s", result.Name)
+	switch {
+	case result.Unstaged:
+		output.Success(r.stdout, "Unstaged tag changes for %s (reverted to the current tags)", result.Name)
+	case result.Skipped:
+		output.Warn(r.stdout, "Skipped %s (it already has these tags)", result.Name)
+	default:
+		output.Success(r.stdout, "Staged tags for: %s", result.Name)
+	}
 
 	return nil
 }

@@ -23,9 +23,14 @@ spec StageLifecycle {
   type Value = 0..1
   enum Entry { NotStaged, Create, Update, Delete }
   enum Tag { NoTag, SetTag, UnsetTag }
+  // The one tag at the provider: missing, as the user stages it, or another value.
+  // Writing a value keeps it. In Key Vault a new version starts without tags, and
+  // the adapter copies them. --no-keep-tags is outside this model.
+  enum RemoteTag { Absent, Mine, Theirs }
 
   state {
     remote: Option<Value> = none,
+    remoteTag: RemoteTag = Absent,
     entry: Entry = NotStaged,
     draft: Option<Value> = none,
     tag: Tag = NoTag,
@@ -150,13 +155,22 @@ spec StageLifecycle {
     tagForeign = false
   }
 
-  // SRC: internal/usecase/staging/tag.go, reduceTag
+  // SRC: internal/usecase/staging/tag.go, reduceTag. A provider that does not say
+  // what tags there are is outside this model: then every tag change is staged.
   @requirement("MODEL-STAGE-TAG")
   action tagSet() {
     requires entry != Delete
     requires onRemote() or entry == Create
-    tag = SetTag
-    if onRemote() { tagBased = true }
+    if entry != Create and remoteTag == Mine {
+      tag = NoTag
+      tagMissed = false
+      tagBased = false
+      tagStale = false
+      tagForeign = false
+    } else {
+      tag = SetTag
+      if onRemote() { tagBased = true }
+    }
   }
 
   // SRC: internal/usecase/staging/tag.go, reduceUntag. A Create has no remote
@@ -165,7 +179,7 @@ spec StageLifecycle {
   action untag() {
     requires entry != Delete
     requires onRemote() or entry == Create
-    if entry == Create {
+    if entry == Create or remoteTag == Absent {
       tag = NoTag
       tagMissed = false
       tagBased = false
@@ -235,8 +249,11 @@ spec StageLifecycle {
       entryForeign = false
     }
     if tagged {
+      remoteTag = if tag == SetTag then Mine else Absent
       tag = NoTag
       tagMissed = false
+    } else {
+      if done and entry != Update { remoteTag = Absent }
     }
     if tagged or (holds and tag != NoTag) {
       tagBased = not tagged
@@ -277,6 +294,7 @@ spec StageLifecycle {
   action directDelete() {
     requires onRemote()
     remote = none
+    remoteTag = Absent
     entryStale = false
     entryForeign = false
     tagStale = false
@@ -288,6 +306,7 @@ spec StageLifecycle {
   @requirement("REQ-DIRECT-001", "only an existing resource is tagged")
   action directTag(touches: Bool) {
     requires onRemote()
+    remoteTag = Theirs
     if touches {
       entryStale = entry == Update or entry == Delete
       entryForeign = entry == Update or entry == Delete
@@ -303,6 +322,7 @@ spec StageLifecycle {
   @requirement("MODEL-STAGE-FOREIGN")
   action foreignWrite(v: Value) {
     remote = some(v)
+    remoteTag = Theirs
     entryStale = entry == Update or entry == Delete
     entryForeign = entry == Update or entry == Delete
     tagStale = tagBased
@@ -313,6 +333,7 @@ spec StageLifecycle {
   action foreignDelete() {
     requires onRemote()
     remote = none
+    remoteTag = Absent
     entryStale = false
     entryForeign = false
     tagStale = false
@@ -322,6 +343,7 @@ spec StageLifecycle {
   @requirement("MODEL-STAGE-FOREIGN")
   action foreignTag(touches: Bool) {
     requires onRemote()
+    remoteTag = Theirs
     if touches {
       entryStale = entry == Update or entry == Delete
       entryForeign = entry == Update or entry == Delete

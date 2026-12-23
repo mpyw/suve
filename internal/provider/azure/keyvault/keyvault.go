@@ -230,7 +230,8 @@ func (s *Store) Get(ctx context.Context, name string, ref provider.VersionRef) (
 		Version: domain.Version{
 			ID: versionID(resp.ID),
 		},
-		Tags: mapTags(resp.Tags),
+		Tags:      mapTags(resp.Tags),
+		TagsKnown: true,
 	}
 
 	if attr := resp.Attributes; attr != nil {
