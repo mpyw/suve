@@ -211,7 +211,7 @@ func reduceReset(state EntryState) EntryTransitionResult {
 //
 // Transition rules:
 //   - Entry=Delete                        → ERROR  (cannot tag resource staged for deletion)
-//   - CurrentValue=nil + Entry=NotStaged  → ERROR  (resource not found)
+//   - CurrentValue=nil + Entry!=Create     → ERROR  (resource not found)
 //   - Same as remote                      → skip   (auto-skip tags matching remote, unless CurrentRemoteTags is nil)
 //   - Otherwise                           → ToSet  (add to staged tags)
 func reduceTag(entryState EntryState, stagedTags StagedTags, action TagActionTag) TagTransitionResult {
@@ -223,9 +223,10 @@ func reduceTag(entryState EntryState, stagedTags StagedTags, action TagActionTag
 		}
 	}
 
-	// Block tagging if resource doesn't exist and not staged
-	_, isNotStaged := entryState.StagedState.(EntryStagedStateNotStaged)
-	if entryState.CurrentValue == nil && isNotStaged {
+	// Block tagging unless the resource exists or a staged create will make it. A staged
+	// update of a resource that is gone cannot be applied, and neither can its tags.
+	_, isCreate := entryState.StagedState.(EntryStagedStateCreate)
+	if entryState.CurrentValue == nil && !isCreate {
 		return TagTransitionResult{
 			NewStagedTags: stagedTags,
 			Error:         ErrCannotTagNotFound,
@@ -259,7 +260,7 @@ func reduceTag(entryState EntryState, stagedTags StagedTags, action TagActionTag
 //
 // Transition rules:
 //   - Entry=Delete                        → ERROR  (cannot untag resource staged for deletion)
-//   - CurrentValue=nil + Entry=NotStaged  → ERROR  (resource not found)
+//   - CurrentValue=nil + Entry!=Create     → ERROR  (resource not found)
 //   - Not present remotely                → skip   (auto-skip non-existent tags, unless CurrentRemoteTagKeys is nil)
 //   - Otherwise                           → ToUnset (add to staged untags)
 func reduceUntag(entryState EntryState, stagedTags StagedTags, action TagActionUntag) TagTransitionResult {
@@ -271,9 +272,10 @@ func reduceUntag(entryState EntryState, stagedTags StagedTags, action TagActionU
 		}
 	}
 
-	// Block untagging if resource doesn't exist and not staged
-	_, isNotStaged := entryState.StagedState.(EntryStagedStateNotStaged)
-	if entryState.CurrentValue == nil && isNotStaged {
+	// Block untagging unless the resource exists or a staged create will make it. A staged
+	// update of a resource that is gone cannot be applied, and neither can its tags.
+	_, isCreate := entryState.StagedState.(EntryStagedStateCreate)
+	if entryState.CurrentValue == nil && !isCreate {
 		return TagTransitionResult{
 			NewStagedTags: stagedTags,
 			Error:         ErrCannotUntagNotFound,

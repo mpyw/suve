@@ -193,6 +193,8 @@ Tags are tracked with two sets:
 | `untag key` | key not on remote | Auto-skip |
 | `untag key` | key in ToSet | Remove from ToSet, add to ToUnset if on remote |
 
+The commands do not skip yet: they do not read the remote's tags, so `tag` with the current value and `untag` of a missing key stay staged. Applying them changes nothing.
+
 ### Delete-Staged Restriction
 
 Tag operations (`tag`/`untag`) are blocked when the entry is staged for deletion. This prevents meaningless tag changes on resources that will be deleted.

@@ -131,9 +131,10 @@ func (s *versionedStrategy[H]) FetchCurrent(ctx context.Context, name string) (*
 	}
 
 	return &FetchResult{
-		Value:      entry.Value,
-		Identifier: s.hooks.versionLabel(entry.Version.ID),
-		Secret:     s.hooks.isSecret(entry),
+		Value:        entry.Value,
+		Identifier:   s.hooks.versionLabel(entry.Version.ID),
+		LastModified: lo.FromPtr(entry.Modified),
+		Secret:       s.hooks.isSecret(entry),
 	}, nil
 }
 

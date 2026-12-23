@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/mpyw/suve/internal/domain"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store"
 	"github.com/mpyw/suve/internal/staging/transition"
@@ -197,8 +198,24 @@ func (u *ResetUseCase) restore(ctx context.Context, spec, name, namespace string
 		baseModifiedAt = &lastModified
 	}
 
+	// Keep a staged secret type, so that restoring a value never downgrades a staged
+	// SecureString. Any other staged type is dropped: the restored value may be an
+	// old secret, and apply then keeps the type the resource has. A staged
+	// description is dropped on purpose (#990).
+	var valueType domain.ValueType
+
+	staged, err := u.Store.GetEntry(ctx, service, key)
+	if err != nil && !errors.Is(err, staging.ErrNotStaged) {
+		return nil, err
+	}
+
+	if staged != nil && staged.ValueType == domain.ValueTypeSecret {
+		valueType = staged.ValueType
+	}
+
 	opts := &transition.EntryExecutorOptions{
 		BaseModifiedAt: baseModifiedAt,
+		ValueType:      valueType,
 	}
 
 	// Execute the edit transition with the restored value
