@@ -1,8 +1,9 @@
 // The staged changes of one resource, from staging to apply.
 //
 // The actions are the use cases of internal/usecase/staging, plus what other
-// people do to the remote. lifecycle_test.go there replays every
-// transition of this model on the real code, from staging.tsv.
+// people do to the remote. The lifecycle tests there, in internal/tui/data and in
+// internal/gui replay every transition of this model on the real code, from
+// staging.tsv.
 //
 // A REQ-, AC- or FB- tag names an entry of requirements/staging.fsl, and a
 // MODEL- tag a part of this model only.
