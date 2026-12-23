@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -174,6 +175,29 @@ func TestGlobalExport(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, stdout, "kept in the working staging area")
 
+		assert.False(t, exportWorkingState(t, scope).IsEmpty())
+	})
+
+	t.Run("a failed clear is not reported as cleared (#1173)", func(t *testing.T) {
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("needs a directory that cannot be written")
+		}
+
+		scope := setupExportImportEnv(t)
+		exportStageEntry(t, scope, staging.ServiceParam, "/app/config", "pval")
+
+		matches, err := filepath.Glob(filepath.Join(os.Getenv("HOME"), ".suve", "*", "*", "*", "*", "param.json"))
+		require.NoError(t, err)
+		require.Len(t, matches, 1)
+
+		working := filepath.Dir(matches[0])
+		require.NoError(t, os.Chmod(working, 0o500))                      //nolint:gosec // a directory needs the execute bit
+		t.Cleanup(func() { assert.NoError(t, os.Chmod(working, 0o700)) }) //nolint:gosec // a directory needs the execute bit
+
+		stdout, stderr, err := exportRunLeafCmd(t, globalExportCmd(scope), nil, filepath.Join(t.TempDir(), "backup"))
+		require.NoError(t, err)
+		assert.NotContains(t, stdout, "cleared")
+		assert.Contains(t, stderr, "some are still staged")
 		assert.False(t, exportWorkingState(t, scope).IsEmpty())
 	})
 
