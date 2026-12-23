@@ -260,3 +260,49 @@ func TestStore_UnstageAll_Empty(t *testing.T) {
 	// UnstageAll on an empty store is a no-op and succeeds.
 	require.NoError(t, store.UnstageAll(t.Context(), ""))
 }
+
+// TestStore_ReplaceItem guards #1153: staging a delete and dropping the tag
+// changes of the item is one write, and it leaves every other item alone.
+func TestStore_ReplaceItem(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "stage.json")
+	store := file.NewStoreWithPath(path)
+	key := staging.EntryKey{Name: "/app/config"}
+	update := staging.Entry{Operation: staging.OperationUpdate, Value: new("v")}
+	tags := staging.TagEntry{Add: map[string]string{"env": "prod"}}
+
+	for _, item := range []struct {
+		service staging.Service
+		key     staging.EntryKey
+	}{
+		{staging.ServiceParam, key},
+		{staging.ServiceParam, staging.EntryKey{Name: "/app/other"}},
+		{staging.ServiceSecret, key},
+	} {
+		require.NoError(t, store.StageEntry(t.Context(), item.service, item.key, update))
+		require.NoError(t, store.StageTag(t.Context(), item.service, item.key, tags))
+	}
+
+	require.NoError(t, store.ReplaceItem(t.Context(), staging.ServiceParam, key, &staging.Entry{Operation: staging.OperationDelete}))
+
+	entry, err := store.GetEntry(t.Context(), staging.ServiceParam, key)
+	require.NoError(t, err)
+	assert.Equal(t, staging.OperationDelete, entry.Operation)
+
+	_, err = store.GetTag(t.Context(), staging.ServiceParam, key)
+	require.ErrorIs(t, err, staging.ErrNotStaged)
+
+	require.NoError(t, store.ReplaceItem(t.Context(), staging.ServiceParam, key, nil))
+
+	_, err = store.GetEntry(t.Context(), staging.ServiceParam, key)
+	require.ErrorIs(t, err, staging.ErrNotStaged)
+
+	state, err := store.Drain(t.Context(), "", true)
+	require.NoError(t, err)
+	assert.Equal(t, 2, state.EntryCount())
+	assert.Equal(t, 2, state.TagCount())
+
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	require.Error(t, store.ReplaceItem(t.Context(), staging.ServiceParam, key, nil))
+}

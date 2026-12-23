@@ -30,6 +30,7 @@ internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.Stage
 internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.StageTag
 internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.UnstageEntry
 internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.UnstageTag
+internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.ReplaceItem
 internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.UnstageAll
 internal/staging/store/testutil/mock_store.go: unreachable func: MockStore.servicesFor
 internal/staging/store/testutil/mock_store.go: unreachable func: cloneEntry

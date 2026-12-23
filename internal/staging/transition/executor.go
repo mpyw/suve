@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/samber/lo"
+
 	"github.com/mpyw/suve/internal/domain"
 	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/staging/store"
@@ -46,16 +48,6 @@ func (e *Executor) ExecuteEntry(
 		return result, err
 	}
 
-	// Handle tag unstaging if needed
-	if result.DiscardTags {
-		if err := e.Store.UnstageTag(ctx, service, key); err != nil {
-			// Ignore ErrNotStaged - it's fine if there were no tags
-			if !errors.Is(err, staging.ErrNotStaged) {
-				return result, err
-			}
-		}
-	}
-
 	return result, nil
 }
 
@@ -82,7 +74,8 @@ func (e *Executor) ExecuteTag(
 	return result, nil
 }
 
-// persistEntryState saves the entry state to the store.
+// persistEntryState saves the entry state to the store. Dropping the staged tag
+// changes with it is one write: a delete never stays staged beside tag changes.
 func (e *Executor) persistEntryState(
 	ctx context.Context,
 	service staging.Service,
@@ -91,60 +84,51 @@ func (e *Executor) persistEntryState(
 	result EntryTransitionResult,
 	opts *EntryExecutorOptions,
 ) error {
-	var err error
+	entry := executorEntry(result.NewState.StagedState, lo.FromPtr(opts))
 
-	switch s := result.NewState.StagedState.(type) {
-	case EntryStagedStateNotStaged:
-		// Unstage if was previously staged
-		if _, wasStaged := oldState.StagedState.(EntryStagedStateNotStaged); !wasStaged {
-			err = e.Store.UnstageEntry(ctx, service, key)
-		}
-
-	case EntryStagedStateCreate:
-		entry := staging.Entry{
-			Operation: staging.OperationCreate,
-			Value:     new(s.DraftValue),
-			StagedAt:  time.Now(),
-		}
-		if opts != nil {
-			entry.ValueType = opts.ValueType
-			if opts.Description != nil {
-				entry.Description = opts.Description
-			}
-		}
-
-		err = e.Store.StageEntry(ctx, service, key, entry)
-
-	case EntryStagedStateUpdate:
-		entry := staging.Entry{
-			Operation: staging.OperationUpdate,
-			Value:     new(s.DraftValue),
-			StagedAt:  time.Now(),
-		}
-		if opts != nil {
-			entry.BaseModifiedAt = opts.BaseModifiedAt
-			entry.ValueType = opts.ValueType
-
-			if opts.Description != nil {
-				entry.Description = opts.Description
-			}
-		}
-
-		err = e.Store.StageEntry(ctx, service, key, entry)
-
-	case EntryStagedStateDelete:
-		entry := staging.Entry{
-			Operation: staging.OperationDelete,
-			StagedAt:  time.Now(),
-		}
-		if opts != nil {
-			entry.BaseModifiedAt = opts.BaseModifiedAt
-		}
-
-		err = e.Store.StageEntry(ctx, service, key, entry)
+	switch {
+	case result.DiscardTags:
+		return e.Store.ReplaceItem(ctx, service, key, entry)
+	case entry != nil:
+		return e.Store.StageEntry(ctx, service, key, *entry)
 	}
 
-	return err
+	if _, notStaged := oldState.StagedState.(EntryStagedStateNotStaged); notStaged {
+		return nil
+	}
+
+	return e.Store.UnstageEntry(ctx, service, key)
+}
+
+// executorEntry builds the entry to store for state, nil when nothing is staged.
+func executorEntry(state EntryStagedState, opts EntryExecutorOptions) *staging.Entry {
+	switch s := state.(type) {
+	case EntryStagedStateCreate:
+		return &staging.Entry{
+			Operation:   staging.OperationCreate,
+			Value:       new(s.DraftValue),
+			StagedAt:    time.Now(),
+			ValueType:   opts.ValueType,
+			Description: opts.Description,
+		}
+	case EntryStagedStateUpdate:
+		return &staging.Entry{
+			Operation:      staging.OperationUpdate,
+			Value:          new(s.DraftValue),
+			StagedAt:       time.Now(),
+			BaseModifiedAt: opts.BaseModifiedAt,
+			ValueType:      opts.ValueType,
+			Description:    opts.Description,
+		}
+	case EntryStagedStateDelete:
+		return &staging.Entry{
+			Operation:      staging.OperationDelete,
+			StagedAt:       time.Now(),
+			BaseModifiedAt: opts.BaseModifiedAt,
+		}
+	default:
+		return nil
+	}
 }
 
 // persistTagState saves the tag state to the store.

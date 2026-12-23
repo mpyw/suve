@@ -3,6 +3,7 @@ package testutil
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 
@@ -128,6 +129,29 @@ func (m *MockStore) UnstageTag(_ context.Context, service staging.Service, key s
 	}
 
 	delete(m.tags[service], key)
+
+	return nil
+}
+
+// ReplaceItem makes entry the only staged change of key. It is one write, so an
+// injected error of any write it stands for leaves everything as it was.
+func (m *MockStore) ReplaceItem(_ context.Context, service staging.Service, key staging.EntryKey, entry *staging.Entry) error {
+	entryErr := m.StageEntryErr
+	if entry == nil {
+		entryErr = m.UnstageEntryErr
+	}
+
+	if err := errors.Join(entryErr, m.UnstageTagErr); err != nil {
+		return err
+	}
+
+	delete(m.tags[service], key)
+
+	if entry == nil {
+		delete(m.entries[service], key)
+	} else {
+		m.entries[service][key] = *entry
+	}
 
 	return nil
 }

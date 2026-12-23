@@ -450,6 +450,15 @@ func TestDeleteUseCase_Execute_UnstageTagError(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unstage tag error")
+
+	// The write failed as a whole: the create and its tags are both still staged,
+	// not one of them alone (#1153).
+	entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/new"})
+	require.NoError(t, err)
+	assert.Equal(t, staging.OperationCreate, entry.Operation)
+
+	_, err = store.GetTag(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/new"})
+	require.NoError(t, err)
 }
 
 // TestDeleteUseCase_Execute_KeepsStagedBase covers #983: turning a staged Update

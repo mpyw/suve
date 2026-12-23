@@ -100,29 +100,24 @@ func (u *DeleteUseCase) Execute(ctx context.Context, input DeleteInput) (*Delete
 	}
 
 	// A CREATE reduces to NotStaged (nothing to delete remotely); anything else
-	// stages a DELETE. In both cases DiscardTags may be set, and the resource
-	// ends up gone, so orphan staged tags must be unstaged too.
+	// stages a DELETE. Either way the resource ends up gone, so its staged tag
+	// changes go in the same write.
 	_, unstaged := result.NewState.StagedState.(transition.EntryStagedStateNotStaged)
 
-	if unstaged {
-		// CREATE -> NotStaged: unstage the entry.
-		if err := u.Store.UnstageEntry(ctx, service, key); err != nil {
-			return nil, err
+	var entry *staging.Entry
+	if !unstaged {
+		entry = &staging.Entry{
+			Operation:      staging.OperationDelete,
+			StagedAt:       time.Now(),
+			BaseModifiedAt: baseModifiedAt,
 		}
-	} else {
-		// Stage delete with options (single persist)
-		if err := u.stageDeleteWithOptions(
-			ctx, service, key, baseModifiedAt, hasDeleteOptions, input.Force, input.RecoveryWindow,
-		); err != nil {
-			return nil, err
+		if hasDeleteOptions {
+			entry.DeleteOptions = &staging.DeleteOptions{Force: input.Force, RecoveryWindow: input.RecoveryWindow}
 		}
 	}
 
-	// Discard orphan staged tags (ignore ErrNotStaged) - the resource is gone.
-	if result.DiscardTags {
-		if err := u.Store.UnstageTag(ctx, service, key); err != nil && !errors.Is(err, staging.ErrNotStaged) {
-			return nil, err
-		}
+	if err := u.Store.ReplaceItem(ctx, service, key, entry); err != nil {
+		return nil, err
 	}
 
 	if unstaged {
@@ -142,24 +137,4 @@ func (u *DeleteUseCase) Execute(ctx context.Context, input DeleteInput) (*Delete
 	}
 
 	return output, nil
-}
-
-// stageDeleteWithOptions stages a delete entry with optional delete options.
-//
-//nolint:lll // function parameters are descriptive for clarity
-func (u *DeleteUseCase) stageDeleteWithOptions(ctx context.Context, service staging.Service, key staging.EntryKey, baseModifiedAt *time.Time, hasDeleteOptions, force bool, recoveryWindow int) error {
-	entry := staging.Entry{
-		Operation:      staging.OperationDelete,
-		StagedAt:       time.Now(),
-		BaseModifiedAt: baseModifiedAt,
-	}
-
-	if hasDeleteOptions {
-		entry.DeleteOptions = &staging.DeleteOptions{
-			Force:          force,
-			RecoveryWindow: recoveryWindow,
-		}
-	}
-
-	return u.Store.StageEntry(ctx, service, key, entry)
 }
