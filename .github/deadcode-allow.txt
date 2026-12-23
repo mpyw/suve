@@ -66,3 +66,26 @@ internal/staging/store/file/store.go: unreachable func: newStoreWithPassphrase
 # timeutil.ResetLocationCache: test seam that clears the cached time.Location so
 # tests can re-exercise the lazy-load path.
 internal/timeutil/timeutil.go: unreachable func: ResetLocationCache
+
+# lifecycletest: replays the formal specification of staging (package
+# internal/usecase/staging/lifecycletest). Used only by tests.
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: Variant.tagsMoveTime
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: Variant.untimed
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: Run
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: Variant.covers
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: Variant.visible
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleSpec.replay
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleCheckApply
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleWantTags
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleReadTable
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleReadSpec
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: lifecycleNewWorld
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.write
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.writeTags
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.remove
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.get
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.Provider
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.do
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.apply
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.doForeign
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.observe

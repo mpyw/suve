@@ -95,9 +95,14 @@ The `declscope-authoring` and `declscope-adoption` skills are vendored from the 
 Each step is checked against the one before it:
 
 1. `mise spec` proves the requirements and the design, and that the design allows nothing that the requirements forbid. It also fails when the table is not current. It is a CI job of its own.
-2. `TestLifecycle_MatchesSpec` in `internal/usecase/staging` replays every row of the table on the real use cases, for the staging strategy of each service. AWS parameters are also applied by name and through the all-service apply. App Configuration skips what it does not have: versions, and conflicts of an existing setting. It is part of `mise test` and does not need `fslc`.
+2. `TestLifecycle_MatchesSpec` replays every row of the table on the real code, for the staging strategy of each service. It exists three times, on top of `internal/usecase/staging/lifecycletest`:
+   - `internal/usecase/staging`: the use cases, which the CLI commands call. AWS parameters are also applied by name and through the all-service apply.
+   - `internal/tui/data`: the services behind the TUI's pages and dialogs.
+   - `internal/gui`: the bindings that the GUI's screens call.
 
-To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new action also needs a case in `lifecycle_test.go`.
+   A variant skips what it does not have, and says so in its `Skip`. App Configuration has no versions, and no conflicts of an existing setting.
+
+To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new action also needs a case in each of the three tests.
 
 The specification covers one resource with two values and one tag key, and leaves out what the `ASSUME-` lines at the top of the design name. Several keys, import and export, attributes such as the value type, and store failures have ordinary tests only. The proof that the design keeps the requirements works in one direction: a design that refuses too much passes it. The replay then fails, unless the code refuses the same. Review the change of the table for that.
 
