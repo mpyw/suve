@@ -8,10 +8,11 @@
   import EyeIcon from './icons/EyeIcon.svelte';
   import EyeOffIcon from './icons/EyeOffIcon.svelte';
   import Modal from './Modal.svelte';
+  import Notice from './Notice.svelte';
   import StagingBanner from './StagingBanner.svelte';
   import TagList from './TagList.svelte';
   import { createDiffMode } from './useDiffMode.svelte';
-  import { capitalize, createDebouncer, formatDate, formatJsonValue, maskValue, parseError } from './viewUtils';
+  import { capitalize, createDebouncer, formatDate, formatJsonValue, maskValue, parseError, stagingNotice } from './viewUtils';
   import './common.css';
 
   interface Props {
@@ -90,6 +91,8 @@
   }
   let loading = $state(false);
   let error = $state('');
+  // Says that the last staging write staged nothing (#1169).
+  let notice = $state('');
 
   // Monotonic request id. Filter/prefix input is debounced, but debounce only
   // delays dispatch — it does not serialize in-flight requests. A slow broader
@@ -230,6 +233,7 @@
       return;
     }
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       // Only send a description where the provider supports it; the binding also
@@ -269,6 +273,7 @@
       return;
     }
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       // Only send a description where the provider supports it; the binding also
@@ -284,7 +289,8 @@
         // Staging an untouched description would replace a staged one, or undo
         // what somebody else changes before the apply.
         const newDescription = description === shownDescription ? '' : description;
-        await StagingEdit('secret', editForm.name, editForm.value, '', editForm.baseModifiedAt, '', newDescription);
+        const result = await StagingEdit('secret', editForm.name, editForm.value, '', editForm.baseModifiedAt, '', newDescription);
+        notice = stagingNotice('value', result);
         onstagingchange?.();
         // Refresh staging status to update the indicator
         await selectSecret(editForm.name);
@@ -307,6 +313,7 @@
 
   async function handleDelete() {
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       if (immediate) {
@@ -317,7 +324,8 @@
         await loadSecrets({ prefix, filter, withValue });
       } else {
         // Stage delete with recovery window (default 30 days unless force)
-        await StagingDelete('secret', deleteTarget, forceDelete, forceDelete ? 0 : 30, '');
+        const result = await StagingDelete('secret', deleteTarget, forceDelete, forceDelete ? 0 : 30, '');
+        notice = stagingNotice('delete', result);
         onstagingchange?.();
       }
       showDeleteModal = false;
@@ -387,12 +395,14 @@
       return;
     }
     tagLoading = true;
+    notice = '';
     tagError = '';
     try {
       if (immediate) {
         await SecretAddTag(selectedSecret, tagForm.key, tagForm.value);
       } else {
-        await StagingAddTag('secret', selectedSecret, tagForm.key, tagForm.value, '');
+        const result = await StagingAddTag('secret', selectedSecret, tagForm.key, tagForm.value, '');
+        notice = stagingNotice('tags', result);
         onstagingchange?.();
       }
       showTagModal = false;
@@ -413,12 +423,14 @@
   async function handleRemoveTag() {
     if (!selectedSecret || !removeTagTarget) return;
     removeTagLoading = true;
+    notice = '';
     removeTagError = '';
     try {
       if (immediate) {
         await SecretRemoveTag(selectedSecret, removeTagTarget);
       } else {
-        await StagingRemoveTag('secret', selectedSecret, removeTagTarget, '');
+        const result = await StagingRemoveTag('secret', selectedSecret, removeTagTarget, '');
+        notice = stagingNotice('tags', result);
         onstagingchange?.();
       }
       showRemoveTagModal = false;
@@ -471,6 +483,10 @@
 
   {#if error}
     <div class="error-banner">{error}</div>
+  {/if}
+
+  {#if notice}
+    <Notice testid="staging-notice" ondismiss={() => notice = ''}>{notice}</Notice>
   {/if}
 
   <div class="content">

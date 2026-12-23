@@ -4,9 +4,10 @@
   import { StagingAddTag, StagingApply, StagingApplyAll, StagingCancelAddTag, StagingCancelRemoveTag, StagingDiff, StagingEdit, StagingExport, StagingImport, StagingInspectImportFile, StagingPickExportPath, StagingPickImportPath, StagingReset, StagingUnstage } from '../../bindings/github.com/mpyw/suve/internal/gui/app';
   import * as gui from '../../bindings/github.com/mpyw/suve/internal/gui/models';
   import Modal from './Modal.svelte';
+  import Notice from './Notice.svelte';
   import PassphraseModal from './PassphraseModal.svelte';
   import StagingSection from './StagingSection.svelte';
-  import { parseError, requireResult } from './viewUtils';
+  import { parseError, requireResult, stagingNotice } from './viewUtils';
   import './common.css';
 
   interface Props {
@@ -25,6 +26,8 @@
 
   let loading = $state(false);
   let error = $state('');
+  // Says that the last staging write staged nothing (#1169).
+  let notice = $state('');
   let paramEntries: gui.StagingDiffEntry[] = $state([]);
   let secretEntries: gui.StagingDiffEntry[] = $state([]);
   let paramTagEntries: gui.StagingDiffTagEntry[] = $state([]);
@@ -104,6 +107,7 @@
     const seq = ++loadSeq;
     loading = true;
     error = '';
+    notice = '';
     try {
       // No retry: App mounts this view only once the Wails runtime is ready, and
       // StagingDiff makes network calls, so a real failure (expired
@@ -253,9 +257,10 @@
     try {
       // The form shows the staged value, which keeps its own conflict base, type
       // and description.
-      await StagingEdit(editService, editName, editValue, editNamespace, '', '', '');
+      const result = await StagingEdit(editService, editName, editValue, editNamespace, '', '', '');
       showEditModal = false;
       await loadStatus();
+      notice = stagingNotice('value', result);
     } catch (e) {
       modalError = parseError(e);
     } finally {
@@ -305,9 +310,10 @@
     modalLoading = true;
     modalError = '';
     try {
-      await StagingAddTag(tagEditService, tagEditEntryName, tagEditKey, tagEditValue, tagEditNamespace);
+      const result = await StagingAddTag(tagEditService, tagEditEntryName, tagEditKey, tagEditValue, tagEditNamespace);
       showEditTagModal = false;
       await loadStatus();
+      notice = stagingNotice('tags', result);
     } catch (e) {
       modalError = parseError(e);
     } finally {
@@ -523,24 +529,25 @@
     <div class="error-banner">{error}</div>
   {/if}
 
+  {#if notice}
+    <Notice testid="staging-notice" ondismiss={() => notice = ''}>{notice}</Notice>
+  {/if}
+
   {#if autoUnstaged.length > 0}
-    <div class="auto-unstaged-notice" data-testid="auto-unstaged-notice">
-      <div class="notice-body">
-        <span class="notice-title">
-          {autoUnstaged.length} staged {autoUnstaged.length === 1 ? 'change was' : 'changes were'} auto-unstaged (already identical to the remote):
-        </span>
-        <ul class="notice-list">
-          {#each autoUnstaged as entry}
-            <li>
-              {#if entry.namespace}<span class="notice-namespace">{entry.namespace}</span>{/if}
-              <span class="notice-name">{entry.name}</span>
-              {#if entry.warning}<span class="notice-warning">{entry.warning}</span>{/if}
-            </li>
-          {/each}
-        </ul>
-      </div>
-      <button type="button" class="notice-dismiss" aria-label="Dismiss" onclick={() => autoUnstaged = []}>×</button>
-    </div>
+    <Notice testid="auto-unstaged-notice" ondismiss={() => autoUnstaged = []}>
+      <span class="notice-title">
+        {autoUnstaged.length} staged {autoUnstaged.length === 1 ? 'change was' : 'changes were'} auto-unstaged (already identical to the remote):
+      </span>
+      <ul class="notice-list">
+        {#each autoUnstaged as entry}
+          <li>
+            {#if entry.namespace}<span class="notice-namespace">{entry.namespace}</span>{/if}
+            <span class="notice-name">{entry.name}</span>
+            {#if entry.warning}<span class="notice-warning">{entry.warning}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    </Notice>
   {/if}
 
   <div class="staging-content">
@@ -883,6 +890,11 @@
       <span class="stat">{exportResult.entryCount} entries</span>
       <span class="stat">{exportResult.tagCount} tag changes</span>
     </div>
+    {#if exportResult.clearError}
+      <p class="warning" data-testid="export-clear-error">
+        Some or all of the changes are still staged. A later apply writes them. ({exportResult.clearError})
+      </p>
+    {/if}
     <div class="form-actions">
       <button type="button" class="btn-primary" onclick={() => exportResult = null}>Close</button>
     </div>
@@ -988,37 +1000,20 @@
 </Modal>
 
 <style>
-  .auto-unstaged-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin: 12px 16px 0;
-    padding: 12px 14px;
-    background: rgba(255, 152, 0, 0.12);
-    border: 1px solid #ff9800;
-    border-radius: 6px;
-    color: #ffb74d;
-    font-size: 13px;
-  }
-
-  .auto-unstaged-notice .notice-body {
-    flex: 1;
-  }
-
-  .auto-unstaged-notice .notice-title {
+  .notice-title {
     font-weight: 500;
   }
 
-  .auto-unstaged-notice .notice-list {
+  .notice-list {
     margin: 6px 0 0;
     padding-left: 18px;
   }
 
-  .auto-unstaged-notice .notice-list li {
+  .notice-list li {
     margin-top: 2px;
   }
 
-  .auto-unstaged-notice .notice-namespace {
+  .notice-namespace {
     padding: 1px 6px;
     margin-right: 6px;
     background: rgba(255, 152, 0, 0.2);
@@ -1026,28 +1021,14 @@
     font-size: 11px;
   }
 
-  .auto-unstaged-notice .notice-name {
+  .notice-name {
     color: #fff;
   }
 
-  .auto-unstaged-notice .notice-warning {
+  .notice-warning {
     margin-left: 8px;
     color: #ffb74d;
     opacity: 0.85;
-  }
-
-  .auto-unstaged-notice .notice-dismiss {
-    background: none;
-    border: none;
-    color: #ffb74d;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 0 4px;
-  }
-
-  .auto-unstaged-notice .notice-dismiss:hover {
-    color: #fff;
   }
 
   .header {

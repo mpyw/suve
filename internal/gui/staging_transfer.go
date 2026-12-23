@@ -28,6 +28,9 @@ import (
 type StagingExportResult struct {
 	EntryCount int `json:"entryCount"`
 	TagCount   int `json:"tagCount"`
+	// ClearError says why some or all of the changes are still staged although
+	// they were to be cleared; empty when that worked.
+	ClearError string `json:"clearError,omitempty"`
 }
 
 // StagingImportResult represents the result of importing a per-service envelope
@@ -182,19 +185,24 @@ func (a *App) StagingExport(path, service, passphrase string, keep bool) (*Stagi
 		},
 	}
 
+	clearError := ""
+
 	result, err := uc.Execute(a.ctx, stagingusecase.ExportInput{Service: svc, Keep: keep})
 	if err != nil {
 		// A non-fatal error means the file was written but clearing the working
-		// area failed; the export itself succeeded, so report the counts.
+		// area failed; the export itself succeeded, so report both.
 		var expErr *stagingusecase.ExportError
 		if !errors.As(err, &expErr) || !expErr.NonFatal {
 			return nil, err
 		}
+
+		clearError = err.Error()
 	}
 
 	return &StagingExportResult{
 		EntryCount: result.EntryCount,
 		TagCount:   result.TagCount,
+		ClearError: clearError,
 	}, nil
 }
 

@@ -175,6 +175,53 @@ func TestApp_StagingEdit(t *testing.T) {
 	})
 }
 
+// TestApp_StagingWrites_ReportNoEffect guards #1169: a write that stages nothing, or
+// takes back a staged change, says so.
+//
+//nolint:paralleltest // overrides the package-global registry.
+func TestApp_StagingWrites_ReportNoEffect(t *testing.T) {
+	app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, &providermock.Store{
+		GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
+			if name == "/app/new" {
+				return nil, provider.ErrNotFound
+			}
+
+			return &domain.Entry{
+				Name: name, Value: "current", Type: domain.ValueTypePlaintext, Version: domain.Version{ID: "1"},
+				Tags: []domain.Tag{{Key: "env", Value: "prod"}}, TagsKnown: true,
+			}, nil
+		},
+	})
+
+	edit := func(value string) StagingEditResult {
+		t.Helper()
+
+		res, err := app.StagingEdit("param", "/app/config", value, "", "", "", "")
+		require.NoError(t, err)
+
+		return *res
+	}
+
+	assert.Equal(t, StagingEditResult{Name: "/app/config", Skipped: true}, edit("current"))
+	assert.Equal(t, StagingEditResult{Name: "/app/config"}, edit("changed"))
+	assert.Equal(t, StagingEditResult{Name: "/app/config", Unstaged: true}, edit("current"))
+
+	added, err := app.StagingAddTag("param", "/app/config", "env", "prod", "")
+	require.NoError(t, err)
+	assert.Equal(t, StagingAddTagResult{Name: "/app/config", Skipped: true}, *added)
+
+	removed, err := app.StagingRemoveTag("param", "/app/config", "missing", "")
+	require.NoError(t, err)
+	assert.Equal(t, StagingRemoveTagResult{Name: "/app/config", Skipped: true}, *removed)
+
+	_, err = app.StagingAdd("param", "/app/new", "v", "", "", "")
+	require.NoError(t, err)
+
+	deleted, err := app.StagingDelete("param", "/app/new", false, 0, "")
+	require.NoError(t, err)
+	assert.Equal(t, StagingDeleteResult{Name: "/app/new", Unstaged: true}, *deleted)
+}
+
 // TestApp_StagingDelete covers StagingDelete: a delete against an existing item
 // is staged. Exercises strategyAsScoped[DeleteStrategy] + serviceStrategyScoped.
 //

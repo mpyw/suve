@@ -95,11 +95,17 @@ type StagingAddResult struct {
 // StagingEditResult represents the result of staging an edit operation.
 type StagingEditResult struct {
 	Name string `json:"name"`
+	// Skipped is true when the change has no effect, so it is not staged.
+	Skipped bool `json:"skipped"`
+	// Unstaged is true when that took back an earlier staged change.
+	Unstaged bool `json:"unstaged"`
 }
 
 // StagingDeleteResult represents the result of staging a delete operation.
 type StagingDeleteResult struct {
 	Name string `json:"name"`
+	// Unstaged is true when a staged create was taken back instead.
+	Unstaged bool `json:"unstaged"`
 }
 
 // StagingUnstageResult represents the result of unstaging an item.
@@ -110,11 +116,19 @@ type StagingUnstageResult struct {
 // StagingAddTagResult represents the result of staging a tag addition.
 type StagingAddTagResult struct {
 	Name string `json:"name"`
+	// Skipped is true when the change has no effect, so it is not staged.
+	Skipped bool `json:"skipped"`
+	// Unstaged is true when that took back an earlier staged change.
+	Unstaged bool `json:"unstaged"`
 }
 
 // StagingRemoveTagResult represents the result of staging a tag removal.
 type StagingRemoveTagResult struct {
 	Name string `json:"name"`
+	// Skipped is true when the change has no effect, so it is not staged.
+	Skipped bool `json:"skipped"`
+	// Unstaged is true when that took back an earlier staged change.
+	Unstaged bool `json:"unstaged"`
 }
 
 // StagingCancelAddTagResult represents the result of canceling a staged tag addition.
