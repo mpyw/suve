@@ -389,20 +389,25 @@ func (u *DiffUseCase) handleFetchError(ctx context.Context, key staging.EntryKey
 //
 //nolint:lll // function parameters are descriptive for clarity
 func (u *DiffUseCase) unstageGone(ctx context.Context, service staging.Service, key staging.EntryKey, gone map[staging.EntryKey]struct{}) (string, error) {
-	if err := u.Store.UnstageEntry(ctx, service, key); err != nil {
+	_, tagErr := u.Store.GetTag(ctx, service, key)
+	noTags := errors.Is(tagErr, staging.ErrNotStaged)
+
+	if tagErr != nil && !noTags {
+		return "", fmt.Errorf("failed to read the staged tags of %s: %w", key.Name, tagErr)
+	}
+
+	// One write, so a failure leaves the item as it was.
+	if err := u.Store.ReplaceItem(ctx, service, key, nil); err != nil {
 		return "", fmt.Errorf("failed to unstage %s: %w", key.Name, err)
 	}
 
 	gone[key] = struct{}{}
 
-	switch err := u.Store.UnstageTag(ctx, service, key); {
-	case errors.Is(err, staging.ErrNotStaged):
+	if noTags {
 		return "", nil
-	case err != nil:
-		return "", fmt.Errorf("failed to unstage tags of %s: %w", key.Name, err)
-	default:
-		return "; its staged tag changes were discarded", nil
 	}
+
+	return "; its staged tag changes were discarded", nil
 }
 
 // discardVanishedTags probes the remote of a key that has staged tag changes but

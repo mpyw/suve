@@ -424,6 +424,7 @@ func TestResetUseCase_Execute_UnstageTagError(t *testing.T) {
 	t.Parallel()
 
 	store := testutil.NewMockStore()
+	store.AddTag(staging.ServiceParam, staging.EntryKey{Name: "/app/config"}, staging.TagEntry{Add: map[string]string{"env": "prod"}})
 	store.UnstageTagErr = errors.New("unstage tag error")
 
 	uc := &ResetUseCase{
