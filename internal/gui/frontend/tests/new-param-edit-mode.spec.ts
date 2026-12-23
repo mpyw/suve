@@ -74,7 +74,7 @@ test.describe('New while a row is selected (#980)', () => {
     await page.getByRole('button', { name: 'Stage' }).click();
     await expect(page.locator('#param-name')).toHaveCount(0);
 
-    expect(await getBindingArgs(page, 'StagingAdd')).toEqual([['param', 'app/queue', 'dev-q', 'dev']]);
+    expect(await getBindingArgs(page, 'StagingAdd')).toEqual([['param', 'app/queue', 'dev-q', 'dev', '', '']]);
     expect(await getBindingArgs(page, 'StagingEdit')).toEqual([]);
   });
 
@@ -92,7 +92,7 @@ test.describe('New while a row is selected (#980)', () => {
     await page.getByRole('button', { name: 'Stage' }).click();
     await expect(page.locator('#param-name')).toHaveCount(0);
 
-    expect(await getBindingArgs(page, 'StagingEdit')).toEqual([['param', 'app/db', 'edited', 'dev', MOCK_BASE_MODIFIED_AT]]);
+    expect(await getBindingArgs(page, 'StagingEdit')).toEqual([['param', 'app/db', 'edited', 'dev', MOCK_BASE_MODIFIED_AT, '', '']]);
     expect(await getBindingArgs(page, 'StagingAdd')).toEqual([]);
   });
 });

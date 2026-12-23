@@ -13,8 +13,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mpyw/suve/internal/capability"
+	"github.com/mpyw/suve/internal/domain"
 	"github.com/mpyw/suve/internal/maputil"
 	"github.com/mpyw/suve/internal/provider"
+	"github.com/mpyw/suve/internal/provider/aws/paramtype"
 	"github.com/mpyw/suve/internal/staging"
 	stagingusecase "github.com/mpyw/suve/internal/usecase/staging"
 )
@@ -26,9 +29,11 @@ import (
 // per-(store, namespace), so aligning the scope here keeps the staged create in
 // the same namespace it is applied to (#431). It must name a single concrete
 // namespace — a filter value (`*` / `,`-list) is rejected. It is ignored for the
-// secret service and for non-App-Configuration providers.
-func (a *App) StagingAdd(service, name, value, namespace string) (*StagingAddResult, error) {
+// secret service and for non-App-Configuration providers. paramType and
+// description are those of ParamSet; empty means none.
+func (a *App) StagingAdd(service, name, value, namespace, paramType, description string) (*StagingAddResult, error) {
 	sc := a.currentScope()
+	valueType, description := stagingMetadata(sc, service, paramType, description)
 
 	store, err := a.getStagingStoreScoped(sc, kindForService(service))
 	if err != nil {
@@ -49,8 +54,10 @@ func (a *App) StagingAdd(service, name, value, namespace string) (*StagingAddRes
 	}
 
 	result, err := uc.Execute(a.ctx, stagingusecase.AddInput{
-		Key:   staging.EntryKey{Name: name, Namespace: namespace},
-		Value: value,
+		Key:         staging.EntryKey{Name: name, Namespace: namespace},
+		Value:       value,
+		ValueType:   valueType,
+		Description: description,
 	})
 	if err != nil {
 		return nil, err
@@ -63,8 +70,11 @@ func (a *App) StagingAdd(service, name, value, namespace string) (*StagingAddRes
 // the Azure App Configuration namespace of the setting (empty for the
 // null/default namespace and every other provider). baseModifiedAt is the
 // BaseModifiedAt of the show result the user edited, or empty when the form showed
-// a staged value; a write made after it is a conflict on apply.
-func (a *App) StagingEdit(service, name, value, namespace, baseModifiedAt string) (*StagingEditResult, error) {
+// a staged value; a write made after it is a conflict on apply. An empty paramType
+// or description keeps the staged one, or else the current one.
+func (a *App) StagingEdit(
+	service, name, value, namespace, baseModifiedAt, paramType, description string,
+) (*StagingEditResult, error) {
 	var base *time.Time
 
 	if baseModifiedAt != "" {
@@ -77,6 +87,7 @@ func (a *App) StagingEdit(service, name, value, namespace, baseModifiedAt string
 	}
 
 	sc := a.currentScope()
+	valueType, description := stagingMetadata(sc, service, paramType, description)
 
 	store, err := a.getStagingStoreScoped(sc, kindForService(service))
 	if err != nil {
@@ -96,6 +107,8 @@ func (a *App) StagingEdit(service, name, value, namespace, baseModifiedAt string
 	result, err := uc.Execute(a.ctx, stagingusecase.EditInput{
 		Key:            staging.EntryKey{Name: name, Namespace: namespace},
 		Value:          value,
+		ValueType:      valueType,
+		Description:    description,
 		BaseModifiedAt: base,
 	})
 	if err != nil {
@@ -103,6 +116,22 @@ func (a *App) StagingEdit(service, name, value, namespace, baseModifiedAt string
 	}
 
 	return &StagingEditResult{Name: result.Name}, nil
+}
+
+// stagingMetadata drops the type and the description where the service has none,
+// so that a stale call cannot stage a change that apply never makes.
+func stagingMetadata(sc provider.Scope, service, paramType, description string) (domain.ValueType, string) {
+	svcCap, _ := capability.Service(sc.Provider, service)
+
+	if !svcCap.HasDescription {
+		description = ""
+	}
+
+	if paramType == "" || !svcCap.HasValueType {
+		return "", description
+	}
+
+	return paramtype.Parse(paramType), description
 }
 
 // StagingDelete stages a delete operation for an existing item. namespace

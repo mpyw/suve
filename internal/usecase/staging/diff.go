@@ -43,7 +43,10 @@ type DiffEntry struct {
 	RemoteIdentifier string
 	StagedValue      string
 	Description      *string
-	Warning          string // For warnings like "already deleted in Key Vault"
+	// Changes are the differences besides the value. A create has none unless the
+	// resource exists by now.
+	Changes []staging.MetadataChange
+	Warning string // For warnings like "already deleted in Key Vault"
 	// Secret reports whether the entry's values are secret material (a secret
 	// service, or a SecureString param), so a consumer masks both the remote and
 	// staged values in the review. Keyed off the value type, not the service, so
@@ -242,16 +245,18 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 	remoteValue := fetchResult.Value
 	stagedValue := lo.FromPtr(entry.Value)
 
-	// For delete operation, staged value is empty
+	changes := entry.MetadataChanges(fetchResult.Metadata)
+
+	// A delete has neither a value nor metadata
 	if entry.Operation == staging.OperationDelete {
-		stagedValue = ""
+		stagedValue, changes = "", nil
 	}
 
 	// Check if identical and auto-unstage. This never applies to a delete:
 	// deleting a resource is not a no-op just because its current value happens
 	// to be the empty string (legal in Azure App Configuration / Key Vault /
 	// Google Cloud), so an empty-valued delete must not be silently cancelled.
-	if entry.Operation != staging.OperationDelete && remoteValue == stagedValue {
+	if entry.Operation != staging.OperationDelete && remoteValue == stagedValue && len(changes) == 0 {
 		// A failed unstage would leave the entry staged while we report it as
 		// auto-unstaged, so surface the error rather than discarding it.
 		if err := u.Store.UnstageEntry(ctx, service, key); err != nil {
@@ -281,7 +286,9 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 		RemoteIdentifier: fetchResult.Identifier,
 		StagedValue:      stagedValue,
 		Description:      entry.Description,
-		Secret:           fetchResult.Secret,
+		Changes:          changes,
+		// A value on its way to a SecureString is a secret already.
+		Secret: fetchResult.Secret || entry.ValueType == domain.ValueTypeSecret,
 	}, nil
 }
 

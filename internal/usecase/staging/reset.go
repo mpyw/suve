@@ -191,7 +191,12 @@ func (u *ResetUseCase) restore(ctx context.Context, spec, name, namespace string
 	// Execute the edit transition with the restored value
 	executor := transition.NewExecutor(u.Store)
 
-	result, err := executor.ExecuteEntry(ctx, service, key, entryState, transition.EntryActionEdit{Value: value}, opts)
+	action := transition.EntryActionEdit{
+		Value:           value,
+		MetadataChanged: len(staging.Entry{ValueType: valueType}.MetadataChanges(fetchResult.Metadata)) > 0,
+	}
+
+	result, err := executor.ExecuteEntry(ctx, service, key, entryState, action, opts)
 	if err != nil {
 		return nil, err
 	}

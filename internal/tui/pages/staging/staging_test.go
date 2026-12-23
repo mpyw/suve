@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mpyw/suve/internal/capability"
+	"github.com/mpyw/suve/internal/staging"
 	"github.com/mpyw/suve/internal/tui/data"
 	"github.com/mpyw/suve/internal/tui/keys"
 	"github.com/mpyw/suve/internal/tui/nav"
@@ -242,6 +243,34 @@ func TestUpdate_RevealIsPerSelectedRow(t *testing.T) {
 	screen = m.View(100, 30)
 	assert.Contains(t, screen, valueRow1, "x reveals the now-selected row")
 	assert.NotContains(t, screen, valueRow0, "the earlier row stays masked")
+}
+
+// TestView_MetadataChanges guards #1151: an update can change only the type or the
+// description, and then the two value lines are the same.
+func TestView_MetadataChanges(t *testing.T) {
+	t.Parallel()
+
+	m := newModel(t, &stubService{
+		service: "param", label: "Param", svcCap: capFor("aws", "param"),
+		review: data.StagingReview{Entries: []data.StagedDiffRow{{
+			Name: "/app/config", Type: data.StagedDiffNormal, Operation: "update", RemoteValue: "v", StagedValue: "v",
+			Changes: []staging.MetadataChange{
+				{Name: "Type", From: "String", To: "SecureString"}, {Name: "Description", To: "first\nsecond"},
+			},
+		}}},
+	})
+
+	screen := m.View(100, 30)
+	assert.Contains(t, screen, "String → SecureString")
+	assert.Contains(t, screen, "first …")
+	assert.NotContains(t, screen, "second", "an entry line stays one row")
+
+	detail, ok := m.openDetail(m.rows[0])().(nav.OpenStagingDetail)
+	require.True(t, ok)
+	assert.Equal(t, "staged, new type, new description", detail.NewLabel)
+
+	m, _ = m.Update(keyPress('v'))
+	assert.Contains(t, m.View(100, 30), "String → SecureString", "the value view shows it too")
 }
 
 // TestUpdate_DiffViewRevealedByDefault pins #735: in the DEFAULT diff view a

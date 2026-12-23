@@ -111,26 +111,26 @@ func reduceAdd(state EntryState, action EntryActionAdd) EntryTransitionResult {
 // reduceEdit handles the EDIT action.
 //
 // Transition rules:
-//   - NotStaged → Update     (if value != remote)
-//   - NotStaged → NotStaged  (if value == remote, auto-skip)
+//   - NotStaged → Update     (if anything differs from the remote)
+//   - NotStaged → NotStaged  (if nothing does, auto-skip)
 //   - Create    → Create     (update draft value)
-//   - Update    → Update     (if value != remote)
-//   - Update    → NotStaged  (if value == remote, auto-unstage)
+//   - Update    → Update     (if anything differs from the remote)
+//   - Update    → NotStaged  (if nothing does, auto-unstage)
 //   - Delete    → ERROR      (must reset first to edit)
 func reduceEdit(state EntryState, action EntryActionEdit) EntryTransitionResult {
 	var err error
 
+	same := state.CurrentValue != nil && *state.CurrentValue == action.Value && !action.MetadataChanged
+
 	switch state.StagedState.(type) {
 	case EntryStagedStateNotStaged:
-		// Auto-skip if value matches the current remote value
-		if state.CurrentValue == nil || *state.CurrentValue != action.Value {
+		if !same {
 			state.StagedState = EntryStagedStateUpdate{DraftValue: action.Value}
 		}
 	case EntryStagedStateCreate:
 		state.StagedState = EntryStagedStateCreate{DraftValue: action.Value}
 	case EntryStagedStateUpdate:
-		// Auto-unstage if value matches the current remote value
-		if state.CurrentValue != nil && *state.CurrentValue == action.Value {
+		if same {
 			state.StagedState = EntryStagedStateNotStaged{}
 		} else {
 			state.StagedState = EntryStagedStateUpdate{DraftValue: action.Value}

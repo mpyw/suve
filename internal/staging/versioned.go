@@ -140,6 +140,7 @@ func (s *versionedStrategy[H]) FetchCurrent(ctx context.Context, name string) (*
 		Identifier:   s.hooks.versionLabel(entry.Version.ID),
 		LastModified: lo.FromPtr(entry.Modified),
 		Secret:       s.hooks.isSecret(entry),
+		Metadata:     Metadata{Type: entry.Type, Description: entry.Description},
 	}, nil
 }
 
@@ -197,6 +198,7 @@ func (s *versionedStrategy[H]) FetchCurrentValue(ctx context.Context, name strin
 		Value:        entry.Value,
 		LastModified: lo.FromPtr(entry.Modified),
 		Tags:         fetchCurrentTags(entry),
+		Metadata:     Metadata{Type: entry.Type, Description: entry.Description},
 	}, nil
 }
 

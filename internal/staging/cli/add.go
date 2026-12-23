@@ -79,7 +79,7 @@ func (r *addRunner) run(ctx context.Context, opts addOptions) error {
 		}
 
 		// Check if unchanged from staged value
-		if draft.IsStaged && newValue == draft.Value {
+		if draft.IsStaged && newValue == draft.Value && opts.description == "" && opts.valueType == "" {
 			output.Info(r.stdout, "No changes made.")
 
 			return nil

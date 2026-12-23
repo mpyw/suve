@@ -147,6 +147,13 @@ func TestAddRunner_Run(t *testing.T) {
 		err := r.run(t.Context(), addOptions{name: "/app/config"})
 		require.NoError(t, err)
 		assert.Contains(t, buf.String(), "No changes made")
+
+		// A new description is a change (#1151).
+		require.NoError(t, r.run(t.Context(), addOptions{name: "/app/config", description: "new"}))
+
+		entry, err := store.GetEntry(t.Context(), staging.ServiceParam, staging.EntryKey{Name: "/app/config"})
+		require.NoError(t, err)
+		assert.Equal(t, "new", lo.FromPtr(entry.Description))
 	})
 
 	t.Run("Secrets Manager service", func(t *testing.T) {

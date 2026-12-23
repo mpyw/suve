@@ -22,6 +22,8 @@ type FetchResult struct {
 	// staged-diff consumer masks it. A SecureString param is a secret on the
 	// value-type axis even though it lives on the param service (#677).
 	Secret bool
+	// Metadata is the current type and description.
+	Metadata Metadata
 }
 
 // EditFetchResult holds the result of fetching a value for editing.
@@ -34,6 +36,8 @@ type EditFetchResult struct {
 	// Tags are the current tags, empty when there are none and nil when the provider
 	// did not say.
 	Tags map[string]string
+	// Metadata is the current type and description.
+	Metadata Metadata
 }
 
 // fetchCurrentTags gives the tags of entry for EditFetchResult.

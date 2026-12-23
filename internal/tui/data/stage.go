@@ -44,7 +44,9 @@ type StagedDiffRow struct {
 	Operation   string // "create" / "update" / "delete"
 	RemoteValue string
 	StagedValue string
-	Warning     string
+	// Changes are the differences of an update besides the value.
+	Changes []staging.MetadataChange
+	Warning string
 	// Secret reports whether this row's values are secret material (a secret
 	// service, or a SecureString param), so the page masks them per-row rather
 	// than keying off the section's service axis alone (#677).
@@ -241,6 +243,7 @@ func (s *stagingService) Review(ctx context.Context) (StagingReview, error) {
 				Operation:   string(e.Operation),
 				RemoteValue: e.RemoteValue,
 				StagedValue: e.StagedValue,
+				Changes:     e.Changes,
 				Warning:     e.Warning,
 				Secret:      e.Secret,
 			}

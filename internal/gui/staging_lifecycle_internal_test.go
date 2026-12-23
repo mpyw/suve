@@ -89,14 +89,14 @@ func (f stagingLifecycleGUI) Do(_ context.Context, command, value string) error 
 
 	switch {
 	case command == "add":
-		_, err = f.StagingAdd(f.service, name, value, "")
+		_, err = f.StagingAdd(f.service, name, value, "", "", "")
 	case command == "edit":
 		shown := ""
 		if modified := f.world.Shown(); modified != nil {
 			shown = modified.Format(time.RFC3339Nano)
 		}
 
-		_, err = f.StagingEdit(f.service, name, value, "", shown)
+		_, err = f.StagingEdit(f.service, name, value, "", shown, "", "")
 	case command == "delete":
 		_, err = f.StagingDelete(f.service, name, false, lifecycletest.Recovery, "")
 	case command == "tagSet":

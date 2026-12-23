@@ -173,16 +173,22 @@ func (r *diffRunner) outputDiff(opts diffOptions, entry stagingusecase.DiffEntry
 	// Raw values differ (identical ones were auto-unstaged) but --parse-json
 	// renders no textual diff: the staged update only reformats JSON. It stays
 	// staged, since the use case decides on raw values.
-	if diff == "" && opts.parseJSON {
+	if diff == "" && opts.parseJSON && entry.RemoteValue != entry.StagedValue {
 		output.Warning(r.stderr, "%s: staged value differs from %s only in JSON formatting", entry.Name, r.remoteLabel())
-
-		return
+	} else if diff == "" {
+		// The diff names the entry otherwise.
+		output.Printf(r.stdout, "%s (same value)\n", name)
 	}
 
 	output.Print(r.stdout, diff)
 
-	// Show staged metadata
-	r.outputMetadata(entry)
+	for _, change := range entry.Changes {
+		if change.From != "" {
+			change.From += " → "
+		}
+
+		output.Printf(r.stdout, "%s %s%s\n", colors.For(r.stdout).FieldLabel(change.Name+":"), change.From, change.To)
+	}
 }
 
 // outputDiffCreate outputs a diff entry for a newly created resource.
@@ -225,7 +231,7 @@ func diffDisplayName(name, namespace string) string {
 	return fmt.Sprintf("%s [%s]", name, namespace)
 }
 
-// outputMetadata outputs metadata for a diff entry.
+// outputMetadata outputs the metadata of an entry staged for creation.
 func (r *diffRunner) outputMetadata(entry stagingusecase.DiffEntry) {
 	if desc := lo.FromPtr(entry.Description); desc != "" {
 		output.Printf(r.stdout, "%s %s\n", colors.For(r.stdout).FieldLabel("Description:"), desc)

@@ -137,6 +137,8 @@
   // the UI never hardcodes SSM type strings.
   let paramTypeOptions: string[] = $state([]);
   let setForm = $state({ name: '', value: '', type: '', namespace: '', description: '', baseModifiedAt: '' });
+  // The type and description the edit form was opened with.
+  let shownMetadata = { type: '', description: '' };
   let isEditMode = $state(false);
   let deleteTarget = $state('');
   let modalLoading = $state(false);
@@ -272,6 +274,7 @@
       // Edit targets the selected entry's own namespace (read-only in the form).
       // Pre-fill the current description so an unchanged edit round-trips it.
       setForm = { name, value: paramDetail.value, type: paramDetail.type, namespace: selectedEntryNamespace, description: paramDetail.description ?? '', baseModifiedAt: paramDetail.baseModifiedAt ?? '' };
+      shownMetadata = { type: setForm.type, description: setForm.description };
       isEditMode = true;
     } else {
       setForm = { name: prefix || '', value: '', type: paramTypeOptions[0] ?? '', namespace: defaultCreateNamespace(), description: '', baseModifiedAt: '' };
@@ -309,9 +312,13 @@
         }
       } else {
         if (isEdit) {
-          await StagingEdit('param', setForm.name, setForm.value, targetNamespace, setForm.baseModifiedAt);
+          // Staging what the user did not touch would replace a staged type or
+          // description, or undo what somebody else changes before the apply.
+          const newType = setForm.type === shownMetadata.type ? '' : setForm.type;
+          const newDescription = description === shownMetadata.description ? '' : description;
+          await StagingEdit('param', setForm.name, setForm.value, targetNamespace, setForm.baseModifiedAt, newType, newDescription);
         } else {
-          await StagingAdd('param', setForm.name, setForm.value, targetNamespace);
+          await StagingAdd('param', setForm.name, setForm.value, targetNamespace, setForm.type, description);
         }
         onstagingchange?.();
         // Refresh staging status to update the indicator

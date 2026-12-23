@@ -67,6 +67,46 @@ func TestEntryForm_StagedByDefault(t *testing.T) {
 	assert.False(t, immediate.staged, "without staging the write is always immediate")
 }
 
+// TestEntryForm_StagesOnlyTouchedMetadata guards #1151: the form shows the remote
+// type and description, so passing them untouched would replace staged ones.
+func TestEntryForm_StagesOnlyTouchedMetadata(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		edit, staged, touch       bool
+		wantType, wantDescription string
+	}{
+		"staged edit, untouched":    {edit: true, staged: true},
+		"staged edit, touched":      {edit: true, staged: true, touch: true, wantType: "String", wantDescription: "new"},
+		"immediate edit, untouched": {edit: true, wantType: "SecureString", wantDescription: "old text"},
+		"staged create, untouched":  {staged: true, wantType: "SecureString", wantDescription: "old text"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			mut := &fakeMutator{svcCap: awsParamCap()}
+
+			m, _ := NewEntryForm(EntryFormInput{
+				Ctx: context.Background(), Mutator: mut, Service: "param", Styles: styles.New(), Edit: tt.edit,
+				Name: "/app/X", Value: "old", TypeLabel: "SecureString", Description: "old text",
+			})
+
+			d, ok := m.(*entryForm)
+			require.True(t, ok)
+
+			d.staged = tt.staged
+			if tt.touch {
+				d.valueType, d.description = "String", "new"
+			}
+
+			d.submit()()
+
+			assert.Equal(t, tt.wantType, mut.typeLabel)
+			assert.Equal(t, tt.wantDescription, mut.description)
+		})
+	}
+}
+
 // TestEntryForm_StagedOnlySkipsConfirm pins the #679 fix: a dialog launched from a
 // staged-only surface (the staging review page) offers no Stage/Apply choice and
 // forces a staged write, so the review screen has no immediate-write escape hatch

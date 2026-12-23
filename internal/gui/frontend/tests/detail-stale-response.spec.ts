@@ -52,7 +52,8 @@ test.describe('Detail pane stale-response guard (#981)', () => {
     await page.locator('#edit-secret-value').fill('NEW');
     await page.getByRole('button', { name: 'Stage' }).click();
 
-    await expect.poll(() => getBindingArgs(page, 'StagingEdit')).toEqual([['secret', 'api-credentials', 'NEW', '', MOCK_BASE_MODIFIED_AT]]);
+    // The description was not touched, so it is not staged (#1151).
+    await expect.poll(() => getBindingArgs(page, 'StagingEdit')).toEqual([['secret', 'api-credentials', 'NEW', '', MOCK_BASE_MODIFIED_AT, '', '']]);
   });
 
   test('a failed Show clears the previous param detail and disables Edit', async ({ page }) => {

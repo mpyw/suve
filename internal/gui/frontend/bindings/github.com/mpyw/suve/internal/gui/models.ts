@@ -1276,6 +1276,11 @@ export class StagingDiffEntry {
     "remoteIdentifier"?: string;
     "stagedValue"?: string;
     "description"?: string | null;
+
+    /**
+     * Changes are the differences of an update besides the value.
+     */
+    "changes"?: StagingMetadataChange[];
     "warning"?: string;
 
     /**
@@ -1308,7 +1313,11 @@ export class StagingDiffEntry {
      * Creates a new StagingDiffEntry instance from a string or object.
      */
     static createFrom($$source: any = {}): StagingDiffEntry {
+        const $$createField8_0 = $$createType23;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("changes" in $$parsedSource) {
+            $$parsedSource["changes"] = $$createField8_0($$parsedSource["changes"]);
+        }
         return new StagingDiffEntry($$parsedSource as Partial<StagingDiffEntry>);
     }
 }
@@ -1340,8 +1349,8 @@ export class StagingDiffResult {
      * Creates a new StagingDiffResult instance from a string or object.
      */
     static createFrom($$source: any = {}): StagingDiffResult {
-        const $$createField1_0 = $$createType23;
-        const $$createField2_0 = $$createType25;
+        const $$createField1_0 = $$createType25;
+        const $$createField2_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField1_0($$parsedSource["entries"]);
@@ -1605,6 +1614,45 @@ export class StagingImportResult {
 }
 
 /**
+ * StagingMetadataChange is a staged change of the type or the description.
+ */
+export class StagingMetadataChange {
+    /**
+     * "Type" or "Description"
+     */
+    "name": string;
+
+    /**
+     * Empty when the remote has none
+     */
+    "from": string;
+    "to": string;
+
+    /** Creates a new StagingMetadataChange instance. */
+    constructor($$source: Partial<StagingMetadataChange> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("from" in $$source)) {
+            this["from"] = "";
+        }
+        if (!("to" in $$source)) {
+            this["to"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StagingMetadataChange instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StagingMetadataChange {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StagingMetadataChange($$parsedSource as Partial<StagingMetadataChange>);
+    }
+}
+
+/**
  * StagingRemoveTagResult represents the result of staging a tag removal.
  */
 export class StagingRemoveTagResult {
@@ -1689,10 +1737,10 @@ export class StagingStatusResult {
      * Creates a new StagingStatusResult instance from a string or object.
      */
     static createFrom($$source: any = {}): StagingStatusResult {
-        const $$createField0_0 = $$createType27;
-        const $$createField1_0 = $$createType27;
-        const $$createField2_0 = $$createType29;
-        const $$createField3_0 = $$createType29;
+        const $$createField0_0 = $$createType29;
+        const $$createField1_0 = $$createType29;
+        const $$createField2_0 = $$createType31;
+        const $$createField3_0 = $$createType31;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("param" in $$parsedSource) {
             $$parsedSource["param"] = $$createField0_0($$parsedSource["param"]);
@@ -1804,11 +1852,13 @@ const $$createType18 = $Create.Array($$createType17);
 const $$createType19 = StagingApplyTagResult.createFrom;
 const $$createType20 = $Create.Array($$createType19);
 const $$createType21 = $Create.Map($Create.Any, $Create.Any);
-const $$createType22 = StagingDiffEntry.createFrom;
+const $$createType22 = StagingMetadataChange.createFrom;
 const $$createType23 = $Create.Array($$createType22);
-const $$createType24 = StagingDiffTagEntry.createFrom;
+const $$createType24 = StagingDiffEntry.createFrom;
 const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = StagingEntry.createFrom;
+const $$createType26 = StagingDiffTagEntry.createFrom;
 const $$createType27 = $Create.Array($$createType26);
-const $$createType28 = StagingTagEntry.createFrom;
+const $$createType28 = StagingEntry.createFrom;
 const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = StagingTagEntry.createFrom;
+const $$createType31 = $Create.Array($$createType30);
