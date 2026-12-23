@@ -461,6 +461,28 @@ func TestDeleteUseCase_Execute_UnstageTagError(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// TestDeleteUseCase_Execute_FailedWriteStagesNoDelete guards #1153: when dropping
+// the tag changes fails, the delete is not staged beside them.
+func TestDeleteUseCase_Execute_FailedWriteStagesNoDelete(t *testing.T) {
+	t.Parallel()
+
+	key := staging.EntryKey{Name: "/app/config"}
+	store := testutil.NewMockStore()
+	store.AddTag(staging.ServiceParam, key, staging.TagEntry{Add: map[string]string{"env": "prod"}})
+	store.UnstageTagErr = errors.New("disk full")
+
+	uc := &DeleteUseCase{Strategy: newMockDeleteStrategy(false), Store: store}
+
+	_, err := uc.Execute(t.Context(), DeleteInput{Key: key})
+	require.ErrorIs(t, err, store.UnstageTagErr)
+
+	_, err = store.GetEntry(t.Context(), staging.ServiceParam, key)
+	require.ErrorIs(t, err, staging.ErrNotStaged)
+
+	_, err = store.GetTag(t.Context(), staging.ServiceParam, key)
+	require.NoError(t, err)
+}
+
 // TestDeleteUseCase_Execute_KeepsStagedBase covers #983: turning a staged Update
 // into a Delete, or re-staging a Delete, keeps the original conflict base
 // instead of re-basing to the current remote time, so an out-of-band write made
