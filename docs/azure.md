@@ -331,7 +331,7 @@ suve azure secret update --yes my-api-key "new-value" --vault-name my-vault
 > The expiry date, the activation date and the enabled state are not copied.
 
 > [!NOTE]
-> `update` fails if the secret doesn't exist. Use `suve azure secret create` to create a new secret.
+> `update` fails if the secret doesn't exist. Use `suve azure secret create` to create a new secret. With `--no-keep-tags`, a caller that may not read the secret creates it instead: suve cannot tell that it is missing.
 
 ---
 
