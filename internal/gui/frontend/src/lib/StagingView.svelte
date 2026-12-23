@@ -253,6 +253,7 @@
       return;
     }
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       // The form shows the staged value, which keeps its own conflict base, type
@@ -270,6 +271,7 @@
 
   // Unstage
   async function handleUnstage(service: string, name: string, namespace: string) {
+    notice = '';
     try {
       await StagingUnstage(service, name, namespace);
       await loadStatus();
@@ -308,6 +310,7 @@
       return;
     }
     modalLoading = true;
+    notice = '';
     modalError = '';
     try {
       const result = await StagingAddTag(tagEditService, tagEditEntryName, tagEditKey, tagEditValue, tagEditNamespace);
@@ -323,6 +326,7 @@
 
   async function handleRemoveTag(service: string, entryName: string, namespace: string, key: string) {
     // Cancel a staged tag addition (remove from Tags only, don't add to UntagKeys)
+    notice = '';
     try {
       await StagingCancelAddTag(service, entryName, key, namespace);
       await loadStatus();
@@ -333,6 +337,7 @@
 
   async function handleCancelUntag(service: string, entryName: string, namespace: string, key: string) {
     // Cancel a staged tag removal (remove from UntagKeys only, don't add to Tags)
+    notice = '';
     try {
       await StagingCancelRemoveTag(service, entryName, key, namespace);
       await loadStatus();

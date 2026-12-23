@@ -3,6 +3,7 @@ import {
   setupWailsMocks,
   clickItemByName,
   createStagedForExportState,
+  createStagedValue,
   navigateTo,
   waitForItemList,
   type MockState,
@@ -43,13 +44,44 @@ test.describe('Staging notice', () => {
     await expect(notice(page)).toContainText('my-secret: Reverted to the base value — change auto-unstaged.');
   });
 
-  test('deleting a staged create says that nothing is left to delete', async ({ page }) => {
+  test('deleting a staged create says that no delete was staged', async ({ page }) => {
     await open(page, { stagingOutcome: { unstaged: true } });
     await clickItemByName(page, '/app/config');
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Stage Delete' }).click();
 
-    await expect(notice(page)).toContainText('/app/config: Removed the staged create — nothing left to delete.');
+    await expect(notice(page)).toContainText('/app/config: Removed the staged create; no delete was staged.');
+  });
+
+  test('a tag that is already there says that nothing was staged, until the next write', async ({ page }) => {
+    await open(page, { stagingOutcome: { skipped: true } });
+    await clickItemByName(page, '/app/config');
+    await page.getByRole('button', { name: '+ Add' }).click();
+    await page.locator('#tag-key').fill('env');
+    await page.locator('#tag-value').fill('production');
+    await page.locator('.modal button[type="submit"]').click();
+    await expect(notice(page)).toContainText('/app/config: No change — same as the current tags; nothing staged.');
+
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.locator('.immediate-checkbox input').check();
+    await page.locator('.modal .btn-danger').click();
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test('an edit in the staging view that takes back the change says so after the reload', async ({ page }) => {
+    await setupWailsMocks(page, {
+      stagedParam: [createStagedValue('/app/config', 'update', 'edited')],
+      stagedSecret: [],
+      stagingOutcome: { unstaged: true },
+    });
+    await page.goto('/');
+    await navigateTo(page, 'Staging');
+    await page.locator('.entry-item').getByRole('button', { name: 'Edit' }).click();
+    await page.locator('.modal button[type="submit"]').click();
+
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible();
+    await expect(notice(page)).toContainText('/app/config: Reverted to the base value — change auto-unstaged.');
   });
 
   test('a change that is staged shows no notice', async ({ page }) => {

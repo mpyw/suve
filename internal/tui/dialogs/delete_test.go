@@ -169,7 +169,7 @@ func TestDeleteConfirm_BusySuppression(t *testing.T) {
 func TestDeleteConfirm_ResultVoicing(t *testing.T) {
 	t.Parallel()
 
-	assert.Contains(t, deleteStatus(true, data.WriteOutcome{Unstaged: true}), "nothing left to delete")
+	assert.Contains(t, deleteStatus(true, data.WriteOutcome{Unstaged: true}), "no delete was staged")
 	assert.Equal(t, "Staged delete.", deleteStatus(true, data.WriteOutcome{}))
 	assert.Equal(t, "Deleted.", deleteStatus(false, data.WriteOutcome{}))
 
@@ -179,7 +179,7 @@ func TestDeleteConfirm_ResultVoicing(t *testing.T) {
 	_, cmd := d.onResult(mutationResultMsg{outcome: data.WriteOutcome{Unstaged: true}})
 	done, ok := cmd().(MutationDoneMsg)
 	require.True(t, ok, "a successful delete emits MutationDoneMsg")
-	assert.Contains(t, done.Status, "nothing left to delete", "auto-unstage surfaces in the status line")
+	assert.Contains(t, done.Status, "no delete was staged", "auto-unstage surfaces in the status line")
 }
 
 // TestDeleteConfirm_MouseClickControls pins #663's delete-dialog coverage: a

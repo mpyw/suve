@@ -132,7 +132,7 @@ export function stagingNotice(
     const text = {
       value: 'Reverted to the base value — change auto-unstaged.',
       tags: 'Reverted to the current tags — change auto-unstaged.',
-      delete: 'Removed the staged create — nothing left to delete.',
+      delete: 'Removed the staged create; no delete was staged.',
     }[kind];
     return `${result.name}: ${text}`;
   }
