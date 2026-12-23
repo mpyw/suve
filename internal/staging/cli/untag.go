@@ -42,7 +42,14 @@ func (r *untagRunner) run(ctx context.Context, opts untagOptions) error {
 		return err
 	}
 
-	output.Success(r.stdout, "Staged tag removal for: %s", result.Name)
+	switch {
+	case result.Unstaged:
+		output.Success(r.stdout, "Unstaged tag changes for %s (reverted to the current tags)", result.Name)
+	case result.Skipped:
+		output.Warn(r.stdout, "Skipped %s (it does not have these tags)", result.Name)
+	default:
+		output.Success(r.stdout, "Staged tag removal for: %s", result.Name)
+	}
 
 	return nil
 }

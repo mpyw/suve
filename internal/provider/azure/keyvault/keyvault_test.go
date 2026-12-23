@@ -828,6 +828,21 @@ func TestHistory_ListError(t *testing.T) {
 	require.ErrorIs(t, err, provider.ErrNotFound)
 }
 
+func TestGet_NoTags(t *testing.T) {
+	t.Parallel()
+
+	store := keyvault.New(&mockClient{
+		getFunc: func(_ context.Context, name, _ string) (azsecrets.GetSecretResponse, error) {
+			return azsecrets.GetSecretResponse{ID: secretID(name, "v1"), Value: new("v")}, nil
+		},
+	})
+
+	entry, err := store.Get(t.Context(), "my-secret", provider.VersionRef{})
+	require.NoError(t, err)
+	assert.Empty(t, entry.Tags)
+	assert.True(t, entry.TagsKnown)
+}
+
 // TestGet_ByExplicitVersion verifies a resolved opaque version id is passed
 // through to GetSecret (the version-specific read path).
 func TestGet_ByExplicitVersion(t *testing.T) {

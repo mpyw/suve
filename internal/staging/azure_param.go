@@ -202,7 +202,7 @@ func (s *AzureParamStrategy) FetchCurrentValue(ctx context.Context, name string)
 		return nil, err
 	}
 
-	return &EditFetchResult{Value: entry.Value}, nil
+	return &EditFetchResult{Value: entry.Value, Tags: fetchCurrentTags(entry)}, nil
 }
 
 // ParseSpec parses a name for reset. App Configuration is unversioned, so a

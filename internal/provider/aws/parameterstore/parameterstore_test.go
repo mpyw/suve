@@ -214,6 +214,42 @@ func TestGet_LatestWithTypeMappingAndTags(t *testing.T) {
 	require.Len(t, entry.Tags, 1)
 	assert.Equal(t, "env", entry.Tags[0].Key)
 	assert.Equal(t, "prod", entry.Tags[0].Value)
+	assert.True(t, entry.TagsKnown)
+}
+
+// A failed tag read does not fail the value read, but does not look like a
+// parameter without tags either (#1149).
+func TestGet_TagsKnown(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"no tags":     {want: true},
+		"read failed": {err: assert.AnError, want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := parameterstore.New(&mockClient{
+				getParameter: func(_ *ssm.GetParameterInput) (*ssm.GetParameterOutput, error) {
+					return &ssm.GetParameterOutput{Parameter: &types.Parameter{Name: aws.String("/my/param"), Value: aws.String("v")}}, nil
+				},
+				listTags: func(_ *ssm.ListTagsForResourceInput) (*ssm.ListTagsForResourceOutput, error) {
+					return &ssm.ListTagsForResourceOutput{}, tt.err
+				},
+				describe: func(_ *ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error) {
+					return &ssm.DescribeParametersOutput{}, nil
+				},
+			})
+
+			entry, err := store.Get(t.Context(), "/my/param", provider.VersionRef{})
+			require.NoError(t, err)
+			assert.Empty(t, entry.Tags)
+			assert.Equal(t, tt.want, entry.TagsKnown)
+		})
+	}
 }
 
 // TestGet_DescriptionReadIsBestEffort guards that a DescribeParameters failure

@@ -213,6 +213,38 @@ func TestGet_MapsEntryWithDescriptionAndTags(t *testing.T) {
 	assert.Equal(t, "env", entry.Tags[0].Key)
 }
 
+// A failed tag read does not fail the value read, but does not look like a secret
+// without tags either (#1149).
+func TestGet_TagsKnown(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"no tags":     {want: true},
+		"read failed": {err: assert.AnError, want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := secretsmanager.New(&mockClient{
+				getValue: func(_ *secretsmanagersdk.GetSecretValueInput) (*secretsmanagersdk.GetSecretValueOutput, error) {
+					return &secretsmanagersdk.GetSecretValueOutput{Name: aws.String("my-secret"), SecretString: aws.String("v")}, nil
+				},
+				describe: func(_ *secretsmanagersdk.DescribeSecretInput) (*secretsmanagersdk.DescribeSecretOutput, error) {
+					return &secretsmanagersdk.DescribeSecretOutput{}, tt.err
+				},
+			})
+
+			entry, err := store.Get(t.Context(), "my-secret", provider.VersionRef{})
+			require.NoError(t, err)
+			assert.Empty(t, entry.Tags)
+			assert.Equal(t, tt.want, entry.TagsKnown)
+		})
+	}
+}
+
 func TestGet_LatestOmitsVersionID(t *testing.T) {
 	t.Parallel()
 

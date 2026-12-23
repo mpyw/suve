@@ -310,10 +310,12 @@ func TestTagForm_ConfirmCommit(t *testing.T) {
 func TestTagForm_ResultVoicing(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "Staged tag add.", tagStatus(false, true))
-	assert.Equal(t, "Staged tag removal.", tagStatus(true, true))
-	assert.Equal(t, "Applied tag add.", tagStatus(false, false))
-	assert.Equal(t, "Applied tag removal.", tagStatus(true, false))
+	assert.Equal(t, "Staged tag add.", tagStatus(false, true, data.WriteOutcome{}))
+	assert.Equal(t, "Staged tag removal.", tagStatus(true, true, data.WriteOutcome{}))
+	assert.Equal(t, "Applied tag add.", tagStatus(false, false, data.WriteOutcome{}))
+	assert.Equal(t, "Applied tag removal.", tagStatus(true, false, data.WriteOutcome{}))
+	assert.Equal(t, "No change — same as the current tags; nothing staged.", tagStatus(false, true, data.WriteOutcome{Skipped: true}))
+	assert.Equal(t, "Reverted to the current tags — change auto-unstaged.", tagStatus(true, true, data.WriteOutcome{Unstaged: true}))
 
 	mut := &fakeMutator{svcCap: awsParamCap()}
 	m, _ := NewTagForm(TagInput{

@@ -474,6 +474,40 @@ func TestParamMutator_RemoveTag(t *testing.T) {
 	})
 }
 
+// TestParamMutator_TagWithoutEffect guards #1149: the screen has to know that
+// nothing was staged, or that a staged tag change was taken back.
+//
+//nolint:paralleltest // sets HOME / SUVE_STAGING_KEY via t.Setenv
+func TestParamMutator_TagWithoutEffect(t *testing.T) {
+	ctx := context.Background()
+	key := StagedKey{Name: mutatorExistingParamName}
+
+	mut, _ := newParamMutator(t, &providermock.Store{
+		GetFunc: func(context.Context, string, provider.VersionRef) (*domain.Entry, error) {
+			return &domain.Entry{
+				Name: mutatorExistingParamName, Value: "v", Tags: []domain.Tag{{Key: "env", Value: "prod"}}, TagsKnown: true,
+			}, nil
+		},
+	})
+
+	for _, step := range []struct {
+		name string
+		do   func() (WriteOutcome, error)
+		want WriteOutcome
+	}{
+		{"same value", func() (WriteOutcome, error) { return mut.AddTag(ctx, key, "env", "prod", true) }, WriteOutcome{Skipped: true}},
+		{"missing key", func() (WriteOutcome, error) { return mut.RemoveTag(ctx, key, "team", true) }, WriteOutcome{Skipped: true}},
+		{"other value", func() (WriteOutcome, error) { return mut.AddTag(ctx, key, "env", "dev", true) }, WriteOutcome{}},
+		{"back to the value", func() (WriteOutcome, error) { return mut.AddTag(ctx, key, "env", "prod", true) }, WriteOutcome{Unstaged: true}},
+		{"new key", func() (WriteOutcome, error) { return mut.AddTag(ctx, key, "team", "a", true) }, WriteOutcome{}},
+		{"new key removed", func() (WriteOutcome, error) { return mut.RemoveTag(ctx, key, "team", true) }, WriteOutcome{Unstaged: true}},
+	} {
+		got, err := step.do()
+		require.NoError(t, err, step.name)
+		assert.Equal(t, step.want, got, step.name)
+	}
+}
+
 // TestParamMutator_RestoreUnsupported pins that the param mutator never restores:
 // SSM has no soft-delete/restore, so Restore always reports ErrRestoreUnsupported.
 //

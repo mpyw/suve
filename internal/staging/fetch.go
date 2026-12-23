@@ -2,6 +2,10 @@ package staging
 
 import (
 	"time"
+
+	"github.com/samber/lo"
+
+	"github.com/mpyw/suve/internal/domain"
 )
 
 // FetchResult holds the result of fetching a value from the remote store.
@@ -27,4 +31,18 @@ type EditFetchResult struct {
 	// LastModified is the last modification time of the resource.
 	// Used for conflict detection when applying staged changes.
 	LastModified time.Time
+	// Tags are the current tags, empty when there are none and nil when the provider
+	// did not say.
+	Tags map[string]string
+}
+
+// fetchCurrentTags gives the tags of entry for EditFetchResult.
+//
+//declscope:shared // every strategy fills an EditFetchResult
+func fetchCurrentTags(entry *domain.Entry) map[string]string {
+	if !entry.TagsKnown {
+		return nil
+	}
+
+	return lo.SliceToMap(entry.Tags, func(t domain.Tag) (string, string) { return t.Key, t.Value })
 }

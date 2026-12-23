@@ -15,4 +15,9 @@ type UntagInput struct {
 // UntagOutput holds the result of the untag staging use case.
 type UntagOutput struct {
 	Name string
+	// Skipped is true when the resource has none of the given tags, so no removal
+	// is staged.
+	Skipped bool
+	// Unstaged is true when that took back a staged change of one of them.
+	Unstaged bool
 }

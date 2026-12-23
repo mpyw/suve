@@ -135,12 +135,16 @@ func mutatorStageAddTag(
 ) (WriteOutcome, error) {
 	uc := &stagingusecase.TagUseCase{Strategy: strategy, Store: st}
 
-	_, err := uc.Tag(ctx, stagingusecase.TagInput{
+	out, err := uc.Tag(ctx, stagingusecase.TagInput{
 		Key:  staging.EntryKey{Name: key.Name, Namespace: key.Namespace},
 		Tags: map[string]string{tagKey: tagValue},
 	})
 
-	return WriteOutcome{}, err
+	if err != nil {
+		return WriteOutcome{}, err
+	}
+
+	return WriteOutcome{Skipped: out.Skipped && !out.Unstaged, Unstaged: out.Unstaged}, nil
 }
 
 // mutatorStageRemoveTag stages a tag removal.
@@ -150,10 +154,14 @@ func mutatorStageRemoveTag(
 ) (WriteOutcome, error) {
 	uc := &stagingusecase.TagUseCase{Strategy: strategy, Store: st}
 
-	_, err := uc.Untag(ctx, stagingusecase.UntagInput{
+	out, err := uc.Untag(ctx, stagingusecase.UntagInput{
 		Key:     staging.EntryKey{Name: key.Name, Namespace: key.Namespace},
 		TagKeys: maputil.NewSet(tagKey),
 	})
 
-	return WriteOutcome{}, err
+	if err != nil {
+		return WriteOutcome{}, err
+	}
+
+	return WriteOutcome{Skipped: out.Skipped && !out.Unstaged, Unstaged: out.Unstaged}, nil
 }

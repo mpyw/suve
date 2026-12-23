@@ -52,8 +52,9 @@ requirements StagedChanges {
         valueTouched = false,
         tagged = false,
         tagsTouched = false
-  // keeps: a tag change is staged afterwards. An untag can take the last one back.
-  event tag = User tags Item with keeps: Bool in Known
+  // keeps: a tag change is staged afterwards. same: the resource already is as
+  // asked, so nothing has to be staged.
+  event tag = User tags Item with keeps: Bool, same: Bool in Known
     set tagged = input keeps,
         tagsTouched = if input keeps then tagsTouched else false
   // stage diff. same: somebody else already wrote the staged value. The tags of a
@@ -123,6 +124,10 @@ requirements StagedChanges {
     never User tags Item when change == Deleting
     DeleteHasNoTags: always Item in Known has (change != Deleting or not tagged)
   }
+  rule REQ-STAGE-009 "A tag change without effect is not staged" {
+    never User tags Item when input keeps and input same
+    never User tags Item when not input keeps and not input same
+  }
   // App Configuration staging reports no modified time, so there the rule holds only
   // for a Create.
   rule REQ-STAGE-004 "Apply never overwrites what was written outside staging after the change was staged" {
@@ -161,7 +166,7 @@ requirements StagedChanges {
 
   scenario AC-STAGE-001 "A new resource is created together with its tags" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User applies i1 with valueDone true, tagsDone true, forced false, holds true
     then i1.onRemote and i1.change == Nothing and not i1.tagged
   }
@@ -173,13 +178,13 @@ requirements StagedChanges {
   }
   scenario AC-STAGE-003 "Dropping a staged create drops its tags" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User deletes i1
     then i1.change == Nothing and not i1.tagged
   }
   scenario AC-STAGE-004 "When the tags fail after the value was written, apply can be run again" {
     Others write i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User edits i1 with same false
     User applies i1 with valueDone true, tagsDone false, forced false, holds true
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
@@ -188,7 +193,7 @@ requirements StagedChanges {
   scenario AC-STAGE-005 "A review drops everything staged on a resource that is gone" {
     Others write i1
     User edits i1 with same false
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     Others remove i1
     User reviews i1 with same false
     then i1.change == Nothing and not i1.tagged
@@ -197,7 +202,7 @@ requirements StagedChanges {
   scenario AC-DIRECT-001 "A direct write keeps what is staged" {
     Others write i1
     User edits i1 with same false
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User updates i1
     then i1.change == Updating and i1.tagged
   }
@@ -213,7 +218,7 @@ requirements StagedChanges {
   // A known limit: some providers do not report a tag write.
   scenario AC-DIRECT-003 "A tag write that the provider does not report does not stop apply" {
     Others write i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User labels i1 with reported false
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
     then not i1.tagged
@@ -254,7 +259,7 @@ requirements StagedChanges {
   scenario AC-STAGE-007 "A reset drops the value change and the tag changes" {
     Others write i1
     User edits i1 with same false
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User resets i1
     then i1.change == Nothing and not i1.tagged
   }
@@ -272,7 +277,7 @@ requirements StagedChanges {
   }
   scenario AC-STAGE-010 "Tags of a create that somebody else made are applied after a review" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     Others write i1
     User reviews i1 with same true
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
@@ -291,7 +296,7 @@ requirements StagedChanges {
   forbidden FB-STAGE-003 "A resource staged for deletion takes no tags" {
     Others write i1
     User deletes i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     then rejected
   }
   forbidden FB-STAGE-004 "An edit does not overwrite a later write by somebody else" {
@@ -309,7 +314,7 @@ requirements StagedChanges {
   }
   forbidden FB-STAGE-006 "Tags left over from a failed apply do not ignore a later write by somebody else" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User applies i1 with valueDone true, tagsDone false, forced false, holds true
     Others write i1
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
@@ -317,15 +322,15 @@ requirements StagedChanges {
   }
   forbidden FB-STAGE-007 "Tagging again does not accept a resource that somebody else created" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     Others write i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
     then rejected
   }
   forbidden FB-STAGE-008 "A write after the review still blocks the tags" {
     User adds i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     Others write i1
     User reviews i1 with same true
     Others write i1
@@ -348,13 +353,13 @@ requirements StagedChanges {
   forbidden FB-STAGE-011 "Tags are not applied when the value failed" {
     Others write i1
     User edits i1 with same false
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     User applies i1 with valueDone false, tagsDone true, forced false, holds false
     then rejected
   }
   forbidden FB-STAGE-012 "Tags are not applied to a resource that is gone" {
     Others write i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     Others remove i1
     User applies i1 with valueDone false, tagsDone true, forced true, holds false
     then rejected
@@ -364,14 +369,14 @@ requirements StagedChanges {
     then rejected
   }
   forbidden FB-STAGE-014 "A resource that does not exist is not tagged" {
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     then rejected
   }
   forbidden FB-STAGE-015 "An update of a resource that is gone takes no tags" {
     Others write i1
     User edits i1 with same false
     Others remove i1
-    User tags i1 with keeps true
+    User tags i1 with keeps true, same false
     then rejected
   }
   forbidden FB-STAGE-016 "A resource staged for deletion is not edited" {
