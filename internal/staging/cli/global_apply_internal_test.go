@@ -1276,3 +1276,71 @@ func TestGlobalApply_NamespacedFailureAndUnstageWarnings(t *testing.T) {
 	assert.Contains(t, stderr.String(), "failed to clear staging for k [dev] tags: disk full")
 	assert.Contains(t, stderr.String(), "Parameter Store: k [prd] (tags): tag boom")
 }
+
+// TestGlobalApply_ReportsAfterFailure checks, for the single-service and the
+// all-service apply, that a failed item does not hide the results after it.
+func TestGlobalApply_ReportsAfterFailure(t *testing.T) {
+	t.Parallel()
+
+	newUseCase := func() *stagingusecase.ApplyUseCase {
+		st := testutil.NewMockStore()
+		st.AddEntry(staging.ServiceParam, staging.EntryKey{Name: "/a"}, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+		st.AddEntry(staging.ServiceParam, staging.EntryKey{Name: "/b"}, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+		st.AddTag(staging.ServiceParam, staging.EntryKey{Name: "/c"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+		st.AddTag(staging.ServiceParam, staging.EntryKey{Name: "/d"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+
+		strategy := newGlobalApplyParamStrategy()
+		strategy.applyFunc = func(_ context.Context, name string, _ staging.Entry) error {
+			return lo.Ternary(name == "/a", errors.New("denied"), nil)
+		}
+		strategy.applyTagsFunc = func(_ context.Context, name string, _ staging.TagEntry) error {
+			return lo.Ternary(name == "/c", errors.New("denied"), nil)
+		}
+
+		return globalApplyParam(strategy, st)
+	}
+
+	for name, run := range map[string]func(ctx context.Context, stdout, stderr *bytes.Buffer) error{
+		"one service": func(ctx context.Context, stdout, stderr *bytes.Buffer) error {
+			return (&applyRunner{useCase: newUseCase(), stdout: stdout, stderr: stderr}).run(ctx, applyOptions{})
+		},
+		"all services": func(ctx context.Context, stdout, stderr *bytes.Buffer) error {
+			return (&globalApplyRunner{useCase: globalApplyServices(newUseCase()), stdout: stdout, stderr: stderr}).run(ctx)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+
+			require.Error(t, run(t.Context(), &stdout, &stderr))
+			assert.Contains(t, stderr.String(), "/a")
+			assert.Contains(t, stdout.String(), "Updated /b")
+			assert.Contains(t, stderr.String(), "/c (tags)")
+			assert.Contains(t, stdout.String(), "Tagged /d")
+		})
+	}
+}
+
+// TestStatusRunner_Namespace checks that the status names the namespace of each value
+// and tag change: the same name can be staged under several.
+func TestStatusRunner_Namespace(t *testing.T) {
+	t.Parallel()
+
+	st := testutil.NewMockStore()
+	key := staging.EntryKey{Name: "/a", Namespace: "dev"}
+	st.AddEntry(staging.ServiceParam, key, staging.Entry{Operation: staging.OperationUpdate, Value: new("v")})
+	st.AddTag(staging.ServiceParam, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+	st.AddTag(staging.ServiceParam, staging.EntryKey{Name: "/b"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+
+	var stdout, stderr bytes.Buffer
+
+	require.NoError(t, (&statusRunner{
+		useCase: &stagingusecase.StatusUseCase{Strategy: newGlobalApplyParamStrategy(), Store: st},
+		stdout:  &stdout,
+		stderr:  &stderr,
+	}).run(t.Context(), statusOptions{}))
+	assert.Contains(t, stdout.String(), "M /a [dev]\n")
+	assert.Contains(t, stdout.String(), "T /a [dev] [+1 tag(s)]")
+	assert.Contains(t, stdout.String(), "T /b [+1 tag(s)]")
+}

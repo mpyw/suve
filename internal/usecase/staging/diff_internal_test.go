@@ -931,3 +931,61 @@ func TestDiffUseCase_Execute_TagOnlyProbeErrors(t *testing.T) {
 		require.ErrorContains(t, err, "failed to unstage tags of /app/gone")
 	})
 }
+
+func TestDiffUseCase_Execute_ShowsRemovedTagValue(t *testing.T) {
+	t.Parallel()
+
+	const name = "/app/config"
+
+	store := testutil.NewMockStore()
+	store.AddTag(staging.ServiceParam, staging.EntryKey{Name: name}, staging.TagEntry{Remove: maputil.NewSet("env", "gone")})
+
+	strategy := newMockDiffStrategy()
+	strategy.fetchResults[name] = &staging.FetchResult{Value: "v"}
+	strategy.fetchTagResults = map[string]map[string]string{name: {"env": "prod"}}
+
+	output, err := (&DiffUseCase{Strategy: strategy, Store: store}).Execute(t.Context(), DiffInput{})
+	require.NoError(t, err)
+	require.Len(t, output.TagEntries, 1)
+	assert.Equal(t, map[string]string{"env": "prod", "gone": ""}, output.TagEntries[0].Remove)
+}
+
+func TestDiffUseCase_Execute_RemoteLabel(t *testing.T) {
+	t.Parallel()
+
+	const name = "/app/config"
+
+	for label, want := range map[string]string{
+		"":    "identical to Parameter Store current",
+		"AWS": "identical to AWS current",
+	} {
+		store := testutil.NewMockStore()
+		doublesStageEntry(t, store, staging.ServiceParam, name, "same")
+
+		strategy := newMockDiffStrategy()
+		strategy.fetchResults[name] = &staging.FetchResult{Value: "same"}
+
+		output, err := (&DiffUseCase{Strategy: strategy, Store: store, RemoteLabel: label}).Execute(t.Context(), DiffInput{})
+		require.NoError(t, err)
+		require.Len(t, output.Entries, 1)
+		assert.Equal(t, want, output.Entries[0].Warning)
+	}
+}
+
+// TestDiffUseCase_Execute_TagBaseError checks that a taken-back Create reports it when
+// its tags cannot get their base: they would skip the conflict check on apply.
+func TestDiffUseCase_Execute_TagBaseError(t *testing.T) {
+	t.Parallel()
+
+	key := staging.EntryKey{Name: "/app/config"}
+	store := testutil.NewMockStore()
+	store.AddEntry(staging.ServiceParam, key, staging.Entry{Operation: staging.OperationCreate, Value: new("same")})
+	store.AddTag(staging.ServiceParam, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+	store.StageTagErr = errors.New("disk full")
+
+	strategy := newMockDiffStrategy()
+	strategy.fetchResults[key.Name] = &staging.FetchResult{Value: "same", LastModified: time.Now()}
+
+	_, err := (&DiffUseCase{Strategy: strategy, Store: store}).Execute(t.Context(), DiffInput{})
+	require.ErrorIs(t, err, store.StageTagErr)
+}

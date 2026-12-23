@@ -78,6 +78,7 @@ The `declscope-authoring` and `declscope-adoption` skills are vendored from the 
 - **E2E**: `e2e/` runs against emulators (localstack for AWS, plus Google Cloud and Azure), covering each provider's available services (param and/or secret) plus staging; select a suite with the `e2e-*` tasks above.
 - **GUI**: `internal/gui/frontend/tests` uses Playwright (`npm run test` / `npm run test:ui` from that directory).
 - User-visible behavior is expected at all three layers (Go unit + e2e + GUI Playwright) where applicable.
+- **Mutation testing**: `mise mutation` changes `internal/usecase/staging` and `internal/staging/transition` in small ways, and lists the changes that the tests of the same package do not notice. For the rest of the staging code, run `mise mutation ./internal/staging`. Run it after a change to staging logic. A listed change needs a test, unless a test of another package notices it or it makes no difference (such as `len(x) > 0` to `len(x) >= 0` before a loop).
 - Test helpers use `github.com/samber/lo` (pointer helpers) and `github.com/stretchr/testify` (assertions).
 - **Formal specification**: `spec/` describes the staging of one resource, and unit tests replay it on the real code. See below.
 

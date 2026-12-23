@@ -332,3 +332,80 @@ func TestExportError(t *testing.T) {
 		assert.ErrorIs(t, err, inner)
 	})
 }
+
+// TestExportUseCase_Execute_EveryService checks the totals over two services, and
+// that an empty first service does not hide the second.
+func TestExportUseCase_Execute_EveryService(t *testing.T) {
+	t.Parallel()
+
+	key := staging.EntryKey{Name: "item"}
+
+	for name, tt := range map[string]struct {
+		services []staging.Service
+		want     int
+	}{
+		"both services":     {services: []staging.Service{staging.ServiceParam, staging.ServiceSecret}, want: 2},
+		"empty first":       {services: []staging.Service{staging.ServiceSecret}, want: 1},
+		"empty last":        {services: []staging.Service{staging.ServiceParam}, want: 1},
+		"nothing in either": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			working := testutil.NewMockStore()
+
+			for _, svc := range tt.services {
+				doublesStageEntry(t, working, svc, key.Name, "v")
+				working.AddTag(svc, key, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+			}
+
+			writer := &exportRecordingWriter{}
+
+			output, err := (&ExportUseCase{Working: working, Target: writer}).Execute(t.Context(), ExportInput{})
+			if tt.want == 0 {
+				require.ErrorIs(t, err, ErrNothingToExport)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, output.EntryCount)
+			assert.Equal(t, tt.want, output.TagCount)
+			assert.Len(t, writer.written, tt.want)
+		})
+	}
+}
+
+// TestExportUseCase_Execute_TagClearError checks that an exported tag change which
+// stays in the working area is reported, and that one already gone is not.
+func TestExportUseCase_Execute_TagClearError(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		err      error
+		reported bool
+	}{
+		"failure":      {err: errors.New("disk full"), reported: true},
+		"already gone": {err: staging.ErrNotStaged},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			working := testutil.NewMockStore()
+			working.AddTag(staging.ServiceParam, staging.EntryKey{Name: "item"}, staging.TagEntry{Add: map[string]string{"env": "dev"}})
+			working.UnstageTagErr = tt.err
+
+			_, err := (&ExportUseCase{Working: working, Target: &exportRecordingWriter{}}).Execute(t.Context(), ExportInput{})
+			if !tt.reported {
+				require.NoError(t, err)
+
+				return
+			}
+
+			var exportErr *ExportError
+			require.ErrorAs(t, err, &exportErr)
+			assert.True(t, exportErr.NonFatal)
+			require.ErrorIs(t, err, tt.err)
+		})
+	}
+}

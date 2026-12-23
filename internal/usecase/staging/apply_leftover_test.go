@@ -261,6 +261,19 @@ func TestApplyLeftover_ReportsStoreFailure(t *testing.T) {
 	require.ErrorContains(t, out.TagResults[0].Error, "failed to update the staged change: disk full")
 }
 
+// TestApplyLeftover_KeepsProviderError checks that the error of a failed tag write is
+// reported alone when its base was moved.
+func TestApplyLeftover_KeepsProviderError(t *testing.T) {
+	t.Parallel()
+
+	r := &applyLeftoverRemote{failTags: true}
+
+	out, err := applyLeftoverRun(t, r, applyLeftoverStage(t, r))
+	require.Error(t, err)
+	require.Len(t, out.TagResults, 1)
+	assert.Equal(t, errApplyLeftover.Error(), out.TagResults[0].Error.Error())
+}
+
 func TestApplyLeftover_AllServicesRetry(t *testing.T) {
 	t.Parallel()
 
