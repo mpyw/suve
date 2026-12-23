@@ -320,6 +320,15 @@ suve talks to each cloud's **data plane** using that cloud's own SDK credential 
 <td><b>AWS</b></td>
 <td>
 
+With your console sign-in:
+
+```bash
+aws login \
+  --profile prod
+```
+
+With IAM Identity Center:
+
 ```bash
 aws sso login \
   --profile prod
@@ -379,7 +388,8 @@ export AZURE_APPCONFIG_NAME=my-store
 
 > [!NOTE]
 > - Every value has a flag equivalent: `--profile`/`--region`, `--project`, `--vault-name`/`--store-name`.
-> - **AWS** — the standard [credential chain](https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html): SSO, static keys, `~/.aws/credentials`, or an IAM role.
+> - **AWS** — the standard [credential chain](https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html): `aws login`, IAM Identity Center (SSO), static keys, `~/.aws/credentials`, or an IAM role.
+>     - `aws login` needs AWS CLI 2.32 or later. It sets no environment variables, so set `AWS_PROFILE` or pass `--profile`.
 >     - With [aws-vault](https://github.com/99designs/aws-vault): `aws-vault exec prod -- suve param show /my/param`.
 > - **Google Cloud** — [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials); or a service-account key via `GOOGLE_APPLICATION_CREDENTIALS`.
 > - **Azure** — the [DefaultAzureCredential](https://learn.microsoft.com/en-us/azure/developer/go/azure-sdk-authentication) chain; or a service principal via `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` / `AZURE_TENANT_ID`.
