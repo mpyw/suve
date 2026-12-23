@@ -207,6 +207,17 @@ export function ParamTypeOptions(): $CancellablePromise<string[]> {
 }
 
 /**
+ * ParamUpdate updates an existing parameter. Unlike ParamSet it reports an error
+ * when the parameter does not exist, so an edit never creates one again that was
+ * deleted meanwhile. The arguments are those of ParamSet.
+ */
+export function ParamUpdate(name: string, value: string, paramType: string, $namespace: string, description: string): $CancellablePromise<$models.ParamSetResult | null> {
+    return $Call.ByID(3475039956, name, value, paramType, $namespace, description).then(($result: any) => {
+        return $$createType16($result);
+    });
+}
+
+/**
  * ResolveScopeTarget describes the selected scope, running the provider's
  * identity lookup when the scope cannot describe itself (AWS: STS).
  */

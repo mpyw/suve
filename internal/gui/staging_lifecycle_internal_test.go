@@ -51,8 +51,6 @@ func TestLifecycle_MatchesSpec(t *testing.T) {
 						return true // The GUI cannot stage an old version
 					case "directCreate":
 						return isParam && exists // It updates the parameter
-					case "directUpdate":
-						return isParam && !exists // It creates the parameter (#1155)
 					default:
 						return false
 					}
@@ -119,8 +117,10 @@ func (f stagingLifecycleGUI) Do(_ context.Context, command, value string) error 
 		err = f.ParamAddTag(name, tag, "direct", "")
 	case command == "directTag":
 		err = f.SecretAddTag(name, tag, "direct")
-	case (command == "directCreate" || command == "directUpdate") && isParam:
+	case command == "directCreate" && isParam:
 		_, err = f.ParamSet(name, value, "", "", "")
+	case command == "directUpdate" && isParam:
+		_, err = f.ParamUpdate(name, value, "", "", "")
 	case command == "directCreate":
 		_, err = f.SecretCreate(name, value, "")
 	case command == "directUpdate":

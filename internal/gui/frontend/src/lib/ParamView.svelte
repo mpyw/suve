@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import type * as capabilityModel from '../../bindings/github.com/mpyw/suve/internal/capability/models';
-  import { ParamAddTag, ParamDelete, ParamDiff, ParamList, ParamLog, ParamRemoveTag, ParamSet, ParamShow, ParamTypeOptions, StagingAdd, StagingAddTag, StagingCheckStatus, StagingDelete, StagingEdit, StagingRemoveTag } from '../../bindings/github.com/mpyw/suve/internal/gui/app';
+  import { ParamAddTag, ParamDelete, ParamDiff, ParamList, ParamLog, ParamRemoveTag, ParamSet, ParamShow, ParamTypeOptions, ParamUpdate, StagingAdd, StagingAddTag, StagingCheckStatus, StagingDelete, StagingEdit, StagingRemoveTag } from '../../bindings/github.com/mpyw/suve/internal/gui/app';
   import type * as gui from '../../bindings/github.com/mpyw/suve/internal/gui/models';
   import DiffDisplay from './DiffDisplay.svelte';
   import CloseIcon from './icons/CloseIcon.svelte';
@@ -301,7 +301,8 @@
       // drops it server-side for providers that ignore it (#767).
       const description = descriptionEnabled ? setForm.description : '';
       if (immediate) {
-        await ParamSet(setForm.name, setForm.value, setForm.type, targetNamespace, description);
+        const write = isEdit ? ParamUpdate : ParamSet;
+        await write(setForm.name, setForm.value, setForm.type, targetNamespace, description);
         await loadParams({ prefix, filter, recursive, withValue });
         if (isEdit) {
           await selectParam(setForm.name, selectedEntryNamespace);
