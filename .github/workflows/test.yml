@@ -16,10 +16,9 @@ permissions:
   contents: read
   id-token: write
 
-# A new push to a pull request replaces the run of the previous one. Every push to
-# main has a group of its own, so those runs are never cancelled.
+# A new push to a pull request or to main replaces the run of the previous one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # Deterministic staging data key for the whole test workflow, mirroring what
@@ -829,15 +828,17 @@ jobs:
 
   platform-lint:
     name: Platform Lint (${{ matrix.os }})
-    runs-on: ${{ matrix.runner }}
+    # macOS runners are scarce. This lint needs none: without build tags, no file for
+    # macOS uses cgo, so GOOS alone selects the same files.
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: linux
-            runner: ubuntu-latest
+            goarch: amd64
           - os: darwin
-            runner: macos-latest
+            goarch: arm64
           # Note: Windows excluded due to gci formatter false positives.
           # Main Lint job (Linux) covers all essential checks.
     steps:
@@ -851,6 +852,10 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run golangci-lint
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
         run: golangci-lint run --timeout=5m
 
   platform-build:
