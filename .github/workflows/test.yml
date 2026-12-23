@@ -470,7 +470,7 @@ jobs:
       - name: Set up toolchain (mise)
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
-          install_args: "go github:mpyw/declscope"
+          install_args: "go golangci-lint github:mpyw/declscope"
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Wails dependencies (CGO)
@@ -481,6 +481,16 @@ jobs:
 
       - name: Run declscope shrink, then declscope, under every build configuration
         run: mise run declscope
+
+      # The macOS GUI needs cgo, so a macOS runner. This job has one already, and runners
+      # are scarce. The lint job lints the Linux GUI.
+      - name: Create dummy frontend dist for production lint
+        if: matrix.os == 'darwin'
+        run: mkdir -p internal/gui/frontend/dist && touch internal/gui/frontend/dist/index.html
+
+      - name: Run golangci-lint (macOS production build)
+        if: matrix.os == 'darwin'
+        run: golangci-lint run --timeout=5m --build-tags=production
 
   naming:
     name: Naming Convention
@@ -829,7 +839,9 @@ jobs:
   platform-lint:
     name: Platform Lint (${{ matrix.os }})
     # macOS runners are scarce. This lint needs none: without build tags, no file for
-    # macOS uses cgo, so GOOS alone selects the same files.
+    # macOS uses cgo, so GOOS alone selects the same files. The GUI is behind build
+    # tags. Wails needs cgo on Linux and macOS, so the lint and declscope jobs, which
+    # have it, lint the GUI there. On Windows it needs none.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -839,8 +851,8 @@ jobs:
             goarch: amd64
           - os: darwin
             goarch: arm64
-          # Note: Windows excluded due to gci formatter false positives.
-          # Main Lint job (Linux) covers all essential checks.
+          - os: windows
+            goarch: amd64
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -857,6 +869,18 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
         run: golangci-lint run --timeout=5m
+
+      - name: Create dummy frontend dist for production lint
+        if: matrix.os == 'windows'
+        run: mkdir -p internal/gui/frontend/dist && touch internal/gui/frontend/dist/index.html
+
+      - name: Run golangci-lint (production build)
+        if: matrix.os == 'windows'
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: golangci-lint run --timeout=5m --build-tags=production
 
   platform-build:
     name: Platform Build (${{ matrix.goos }}/${{ matrix.goarch }})
