@@ -178,6 +178,16 @@ func TestFrontendsDoNotWriteStagingStore(t *testing.T) {
 			}
 
 			ast.Inspect(file, func(n ast.Node) bool {
+				// Drain(ctx, service, keep) deletes the staged changes unless keep is true.
+				if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 3 {
+					sel, isSel := call.Fun.(*ast.SelectorExpr)
+					keep, isIdent := call.Args[2].(*ast.Ident)
+
+					if isSel && sel.Sel.Name == "Drain" && (!isIdent || keep.Name != "true") {
+						t.Errorf("%s drains the staging store: only read it here", fset.Position(call.Pos()))
+					}
+				}
+
 				if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains(writes, sel.Sel.Name) {
 					t.Errorf("%s calls %s: change staged items through internal/usecase/staging", fset.Position(sel.Pos()), sel.Sel.Name)
 				}

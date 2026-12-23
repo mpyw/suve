@@ -84,6 +84,7 @@ internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.wri
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.writeTags
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.remove
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.get
+internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.Shown
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.Provider
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.do
 internal/usecase/staging/lifecycletest/lifecycle.go: unreachable func: World.apply

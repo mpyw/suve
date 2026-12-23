@@ -100,9 +100,9 @@ Each step is checked against the one before it:
    - `internal/tui/data`: the services behind the TUI's pages and dialogs.
    - `internal/gui`: the bindings that the GUI's screens call.
 
-   A variant skips what it does not have, and says so in its `Skip`. App Configuration has no versions, and no conflicts of an existing setting.
+   `Skip` in each test lists what that frontend does not have, or does differently. App Configuration has no versions, and no conflicts of an existing setting, so `lifecycletest` skips those. The choice of the call, made in the pages, dialogs and Svelte code, is not covered.
 
-To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new action also needs a case in each of the three tests.
+To change the behavior of staging, change the requirements if the promise changes, then the design, run `mise spec-table`, and make the code pass the test. A new command also needs a case in each of the three tests, and a new `foreign*` action one in `lifecycletest`.
 
 The specification covers one resource with two values and one tag key, and leaves out what the `ASSUME-` lines at the top of the design name. Several keys, import and export, attributes such as the value type, and store failures have ordinary tests only. The proof that the design keeps the requirements works in one direction: a design that refuses too much passes it. The replay then fails, unless the code refuses the same. Review the change of the table for that.
 

@@ -62,8 +62,8 @@ type Variant struct {
 	Service  staging.Service
 	// New builds the frontend over the store and the provider of world.
 	New func(t *testing.T, world *World) Frontend
-	// Skip tells the commands that the frontend does not have, or that do more in
-	// state than the specification says.
+	// Skip tells the commands that the frontend does not have, or that do something
+	// else in state than the specification says.
 	Skip func(state map[string]string, command string) bool
 }
 
@@ -366,6 +366,16 @@ func (w *World) get(ref provider.VersionRef) (*domain.Entry, error) {
 	return &entry, nil
 }
 
+// Shown is the modified time of the value that a screen shows, or nil when the
+// resource does not exist.
+func (w *World) Shown() *time.Time {
+	if w.remote == nil {
+		return nil
+	}
+
+	return w.remote.Modified
+}
+
 // Provider is the provider that holds the resource.
 func (w *World) Provider() *providermock.Store {
 	put := func(
@@ -515,7 +525,9 @@ func (w *World) observe(t *testing.T) map[string]string {
 
 	if hasEntry {
 		// Without a base, a later write by somebody else would go unnoticed.
-		require.Equal(t, entry.Operation != staging.OperationCreate && !w.variant.untimed(), entry.BaseModifiedAt != nil, "base time")
+		if !w.variant.untimed() {
+			require.Equal(t, entry.Operation != staging.OperationCreate, entry.BaseModifiedAt != nil, "base time")
+		}
 
 		got["entry"] = map[staging.Operation]string{
 			staging.OperationCreate: "Create", staging.OperationUpdate: "Update", staging.OperationDelete: "Delete",

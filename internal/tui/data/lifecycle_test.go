@@ -58,6 +58,7 @@ func TestLifecycle_MatchesSpec(t *testing.T) {
 
 // lifecycleTUI runs the commands on the services behind the screens.
 type lifecycleTUI struct {
+	world   *lifecycletest.World
 	mutator data.Mutator
 	staging data.StagingService
 	targets []data.StagingService
@@ -76,7 +77,12 @@ func lifecycleNewTUI(world *lifecycletest.World, p provider.Provider, service st
 	}
 
 	page := data.NewStagingService(svcCap, "service", func(context.Context) (data.StagingResources, error) {
-		return data.StagingResources{Store: world.Store, Strategy: b.Strategy(world.Provider())}, nil
+		res := data.StagingResources{Store: world.Store, Strategy: b.Strategy(world.Provider())}
+		if svcCap.HasNamespaces {
+			res.StrategyFor = func(string) (staging.FullStrategy, error) { return b.Strategy(world.Provider()), nil }
+		}
+
+		return res, nil
 	})
 	targets := []data.StagingService{page}
 
@@ -89,7 +95,7 @@ func lifecycleNewTUI(world *lifecycletest.World, p provider.Provider, service st
 		}))
 	}
 
-	return lifecycleTUI{mutator: mutator, staging: page, targets: targets}
+	return lifecycleTUI{world: world, mutator: mutator, staging: page, targets: targets}
 }
 
 func (f lifecycleTUI) Do(ctx context.Context, command, value string) error {
@@ -103,7 +109,7 @@ func (f lifecycleTUI) Do(ctx context.Context, command, value string) error {
 	case "add", "directCreate":
 		_, err = f.mutator.Create(ctx, key, value, "", "", command == "add")
 	case "edit", "directUpdate":
-		_, err = f.mutator.Update(ctx, key, value, "", "", nil, command == "edit")
+		_, err = f.mutator.Update(ctx, key, value, "", "", f.world.Shown(), command == "edit")
 	case "delete", "directDelete":
 		_, err = f.mutator.Delete(ctx, key, false, lifecycletest.Recovery, command == "delete")
 	case "tagSet":

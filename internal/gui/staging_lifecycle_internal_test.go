@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/mpyw/suve/internal/provider"
 	"github.com/mpyw/suve/internal/staging"
@@ -62,7 +63,7 @@ func TestLifecycle_MatchesSpec(t *testing.T) {
 					app := setupStagingWriteBindingApp(t, tt.scope, world.Provider())
 					app.stagingStore = world.Store
 
-					return stagingLifecycleGUI{App: app, service: string(tt.service), together: tt.together}
+					return stagingLifecycleGUI{App: app, world: world, service: string(tt.service), together: tt.together}
 				},
 			})
 		})
@@ -73,6 +74,7 @@ func TestLifecycle_MatchesSpec(t *testing.T) {
 type stagingLifecycleGUI struct {
 	*App
 
+	world    *lifecycletest.World
 	service  string
 	together bool
 }
@@ -91,7 +93,12 @@ func (f stagingLifecycleGUI) Do(_ context.Context, command, value string) error 
 	case command == "add":
 		_, err = f.StagingAdd(f.service, name, value, "")
 	case command == "edit":
-		_, err = f.StagingEdit(f.service, name, value, "", "")
+		shown := ""
+		if modified := f.world.Shown(); modified != nil {
+			shown = modified.Format(time.RFC3339Nano)
+		}
+
+		_, err = f.StagingEdit(f.service, name, value, "", shown)
 	case command == "delete":
 		_, err = f.StagingDelete(f.service, name, false, lifecycletest.Recovery, "")
 	case command == "tagSet":
