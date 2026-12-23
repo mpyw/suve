@@ -16,6 +16,12 @@ permissions:
   contents: read
   id-token: write
 
+# A new push to a pull request replaces the run of the previous one. Every push to
+# main has a group of its own, so those runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # Deterministic staging data key for the whole test workflow, mirroring what
 # `mise test` sets locally. The staging working store is encrypted with this
 # instead of falling back to plaintext on the keychain-less CI runners — a
