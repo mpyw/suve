@@ -382,12 +382,33 @@ func (a *App) ParamSet(name, value, paramType, namespace, description string) (*
 		return nil, err
 	}
 
-	updateUC := &param.UpdateUseCase{Store: store, ItemNoun: a.serviceCapability(provider.KindParam).ItemNoun}
+	return a.ParamUpdate(name, value, paramType, namespace, description)
+}
 
-	updateResult, err := updateUC.Execute(a.ctx, param.UpdateInput{
+// ParamUpdate updates an existing parameter. Unlike ParamSet it reports an error
+// when the parameter does not exist, so an edit never creates one again that was
+// deleted meanwhile. The arguments are those of ParamSet.
+func (a *App) ParamUpdate(name, value, paramType, namespace, description string) (*ParamSetResult, error) {
+	namespace, err := a.validateParamNamespace(namespace)
+	if err != nil {
+		return nil, err
+	}
+
+	if !a.serviceCapability(provider.KindParam).HasDescription {
+		description = ""
+	}
+
+	store, err := a.paramStoreForNamespace(namespace)
+	if err != nil {
+		return nil, err
+	}
+
+	uc := &param.UpdateUseCase{Store: store, ItemNoun: a.serviceCapability(provider.KindParam).ItemNoun}
+
+	result, err := uc.Execute(a.ctx, param.UpdateInput{
 		Name:        name,
 		Value:       value,
-		Type:        valueType,
+		Type:        paramtype.Parse(paramType),
 		Description: description,
 	})
 	if err != nil {
@@ -395,9 +416,8 @@ func (a *App) ParamSet(name, value, paramType, namespace, description string) (*
 	}
 
 	return &ParamSetResult{
-		Name:      updateResult.Name,
-		Version:   paramVersionNumber(updateResult.Version),
-		IsCreated: false,
+		Name:    result.Name,
+		Version: paramVersionNumber(result.Version),
 	}, nil
 }
 

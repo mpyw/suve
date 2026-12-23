@@ -39,6 +39,25 @@ test.describe('New while a row is selected (#980)', () => {
     expect(await getBindingArgs(page, 'ParamSet')).toEqual([['app/db', 'new-prd-value', '', 'prd', '']]);
   });
 
+  // #1155: ParamSet creates a parameter that somebody else deleted meanwhile.
+  test('immediate edit calls ParamUpdate, never ParamSet', async ({ page }) => {
+    await setupWailsMocks(page, createAzureNamespaceState());
+    await recordBindingArgs(page, ['ParamSet', 'ParamUpdate']);
+    await page.goto('/');
+    await waitForItemList(page);
+
+    await nsSelect(page).selectOption('dev');
+    await clickItemByName(page, 'app/db');
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.locator('#param-value').fill('new-dev-value');
+    await page.locator('.immediate-checkbox input').check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('#param-name')).toHaveCount(0);
+
+    expect(await getBindingArgs(page, 'ParamUpdate')).toEqual([['app/db', 'new-dev-value', '', 'dev', '']]);
+    expect(await getBindingArgs(page, 'ParamSet')).toEqual([]);
+  });
+
   test('staged create of the same key in another namespace calls StagingAdd with the typed namespace', async ({ page }) => {
     await setupWailsMocks(page, createAzureNamespaceState());
     await recordBindingArgs(page, ['StagingAdd', 'StagingEdit']);

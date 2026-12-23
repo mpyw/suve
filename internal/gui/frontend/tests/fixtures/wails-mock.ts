@@ -1174,6 +1174,16 @@ export async function setupWailsMocks(page: Page, customState?: Partial<MockStat
         }
         return { name, version: 2, isCreated: !existing };
       },
+      ParamUpdate: async (name: string, value: string, _type: string, namespace?: string, description?: string) => {
+        if (state.simulateError?.operation === 'ParamUpdate') {
+          throw new Error(state.simulateError.message);
+        }
+        const existing = state.params.find((p: any) => p.name === name && (p.namespace ?? '') === (namespace ?? ''));
+        if (!existing) throw new Error(`parameter not found: ${name}`);
+        existing.value = value;
+        if (description) existing.description = description;
+        return { name, version: 2, isCreated: false };
+      },
       ParamDelete: async (name: string) => {
         state.params = state.params.filter((p: any) => p.name !== name);
         return { name };
