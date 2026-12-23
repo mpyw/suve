@@ -53,6 +53,26 @@ func TestStore_Update_ReadModifyWrite(t *testing.T) {
 	assert.Contains(t, final.Entries[staging.ServiceParam], keyB)
 }
 
+func TestStore_Update_KeepsTheOtherService(t *testing.T) {
+	t.Parallel()
+
+	s := NewStoreWithPath(filepath.Join(t.TempDir(), "stage.json"))
+	key := staging.EntryKey{Name: "a"}
+
+	require.NoError(t, s.StageEntry(t.Context(), staging.ServiceParam, key, updateTestEntry("a")))
+	require.NoError(t, s.StageEntry(t.Context(), staging.ServiceSecret, key, updateTestEntry("a")))
+	require.NoError(t, s.Update(t.Context(), staging.ServiceParam, func(st *staging.State) error {
+		delete(st.Entries[staging.ServiceParam], key)
+
+		return nil
+	}))
+
+	final, err := s.Drain(t.Context(), "", true)
+	require.NoError(t, err)
+	assert.Empty(t, final.Entries[staging.ServiceParam])
+	assert.Contains(t, final.Entries[staging.ServiceSecret], key)
+}
+
 func TestStore_Update_FnErrorLeavesStateUnchanged(t *testing.T) {
 	t.Parallel()
 

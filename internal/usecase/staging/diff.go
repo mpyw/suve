@@ -259,14 +259,17 @@ func (u *DiffUseCase) processDiffResult(ctx context.Context, key staging.EntryKe
 	if entry.Operation != staging.OperationDelete && remoteValue == stagedValue && len(changes) == 0 {
 		// A failed unstage would leave the entry staged while we report it as
 		// auto-unstaged, so surface the error rather than discarding it.
-		if err := u.Store.UnstageEntry(ctx, service, key); err != nil {
-			return DiffEntry{}, fmt.Errorf("failed to unstage %s: %w", key.Name, err)
-		}
-
+		//
+		// The tags get their base first: if a write fails, the entry is still staged
+		// and the next diff does both again.
 		if entry.Operation == staging.OperationCreate {
 			if err := u.setTagBase(ctx, key, fetchResult.LastModified); err != nil {
 				return DiffEntry{}, err
 			}
+		}
+
+		if err := u.Store.UnstageEntry(ctx, service, key); err != nil {
+			return DiffEntry{}, fmt.Errorf("failed to unstage %s: %w", key.Name, err)
 		}
 
 		return DiffEntry{
