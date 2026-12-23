@@ -148,7 +148,7 @@ type Tagger interface {
 
 // Store is the full provider contract for one service (e.g. AWS SSM, Google
 // Cloud Secret Manager, or Azure App Configuration). Providers may additionally implement the optional
-// Restorer capability.
+// Restorer and TagUpdater capabilities.
 type Store interface {
 	Reader
 	Writer
@@ -159,6 +159,14 @@ type Store interface {
 type Restorer interface {
 	// Restore cancels a pending deletion for an entry.
 	Restore(ctx context.Context, name string) error
+}
+
+// TagUpdater changes the tags of an entry in one write. Optional: a provider whose
+// tag writes move the entry's modified time implements it, because a write that
+// succeeds before one that fails would make a staged retry conflict with itself.
+type TagUpdater interface {
+	// UpdateTags adds or updates the tags in add and removes the keys in remove.
+	UpdateTags(ctx context.Context, name string, add map[string]string, remove []string) error
 }
 
 // Factory builds a Store for a scope + kind. It returns ErrUnsupportedKind if

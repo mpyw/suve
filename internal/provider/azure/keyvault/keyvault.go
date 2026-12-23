@@ -72,8 +72,9 @@ type Store struct {
 // Compile-time assertions that Store implements the provider contract and the
 // optional Restorer capability (soft-delete recovery).
 var (
-	_ provider.Store    = (*Store)(nil)
-	_ provider.Restorer = (*Store)(nil)
+	_ provider.Store      = (*Store)(nil)
+	_ provider.Restorer   = (*Store)(nil)
+	_ provider.TagUpdater = (*Store)(nil)
 )
 
 // New builds a Store backed by the given client.
@@ -333,10 +334,21 @@ func (s *Store) Delete(ctx context.Context, name string, _ ...provider.DeleteOpt
 	return nil
 }
 
-// Tag adds or updates tags on the secret's current version via a
-// read-modify-write UpdateSecretProperties.
+// Tag adds or updates tags on the secret's current version.
 func (s *Store) Tag(ctx context.Context, name string, add map[string]string) error {
-	if len(add) == 0 {
+	return s.UpdateTags(ctx, name, add, nil)
+}
+
+// Untag removes tags (by key) from the secret's current version.
+func (s *Store) Untag(ctx context.Context, name string, keys []string) error {
+	return s.UpdateTags(ctx, name, nil, keys)
+}
+
+// UpdateTags changes the tags of the secret's current version via one
+// read-modify-write UpdateSecretProperties. It makes the store satisfy
+// provider.TagUpdater: every tag write moves the secret's modified time.
+func (s *Store) UpdateTags(ctx context.Context, name string, add map[string]string, remove []string) error {
+	if len(add) == 0 && len(remove) == 0 {
 		return nil
 	}
 
@@ -347,26 +359,11 @@ func (s *Store) Tag(ctx context.Context, name string, add map[string]string) err
 
 	maps.Copy(tags, add)
 
-	return s.updateTags(ctx, name, version, tags)
-}
-
-// Untag removes tags (by key) from the secret's current version via a
-// read-modify-write UpdateSecretProperties.
-func (s *Store) Untag(ctx context.Context, name string, keys []string) error {
-	if len(keys) == 0 {
-		return nil
-	}
-
-	tags, version, err := s.currentTags(ctx, name)
-	if err != nil {
-		return err
-	}
-
-	for _, k := range keys {
+	for _, k := range remove {
 		delete(tags, k)
 	}
 
-	return s.updateTags(ctx, name, version, tags)
+	return s.writeTags(ctx, name, version, tags)
 }
 
 // currentTags returns the current version's tags as a mutable map, along with
@@ -394,10 +391,10 @@ func (s *Store) currentTags(ctx context.Context, name string) (map[string]string
 	}), current.id, nil
 }
 
-// updateTags writes the tags map back to the given secret version. version must
+// writeTags writes the tags map back to the given secret version. version must
 // be a concrete version id (see currentTags): PATCH against an empty version
 // hits /secrets/{name}/ and returns 405 Method Not Allowed.
-func (s *Store) updateTags(ctx context.Context, name, version string, tags map[string]string) error {
+func (s *Store) writeTags(ctx context.Context, name, version string, tags map[string]string) error {
 	azTags := make(map[string]*string, len(tags))
 	for k, v := range tags {
 		azTags[k] = lo.ToPtr(v)
