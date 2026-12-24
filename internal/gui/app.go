@@ -380,6 +380,14 @@ func (a *App) getParserScoped(sc provider.Scope, service string) (staging.Parser
 //
 //declscope:shared // shared with the staging namespace
 func (a *App) serviceStrategyScoped(sc provider.Scope, service string) (staging.FullStrategy, error) {
+	return a.serviceApplyStrategyScoped(sc, service, false)
+}
+
+// serviceApplyStrategyScoped is serviceStrategyScoped for an apply, which can leave
+// the tags of the current version behind (provider.CarryTags).
+//
+//declscope:shared // shared with the staging namespace
+func (a *App) serviceApplyStrategyScoped(sc provider.Scope, service string, dropTags bool) (staging.FullStrategy, error) {
 	b, err := a.stagingBinding(sc, service)
 	if err != nil {
 		return nil, err
@@ -390,7 +398,7 @@ func (a *App) serviceStrategyScoped(sc provider.Scope, service string) (staging.
 		return nil, err
 	}
 
-	return b.Strategy(s), nil
+	return b.Strategy(provider.CarryTags(s, dropTags)), nil
 }
 
 // strategyAsScoped resolves the service strategy for an already-snapshotted

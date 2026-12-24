@@ -314,7 +314,8 @@ func (s *Store) Put(
 		if params.Tags, params.ContentType, err = s.carried(ctx, name); err != nil {
 			return domain.Version{}, fmt.Errorf(
 				"nothing was written: cannot read the tags of %s, and the new version would lose them "+
-					"(in the CLI, --no-keep-tags writes it without them): %w", name, err,
+					"(--no-keep-tags, or turning off \"Keep tags and content type\" in the GUI or the TUI, "+
+					"writes it without them): %w", name, err,
 			)
 		}
 	}

@@ -76,7 +76,7 @@ func lifecycleNewTUI(world *lifecycletest.World, p provider.Provider, service st
 		mutator = data.NewParamMutator(svcCap, remote, strategy, staged)
 	}
 
-	page := data.NewStagingService(svcCap, "service", func(context.Context) (data.StagingResources, error) {
+	page := data.NewStagingService(svcCap, "service", func(context.Context, bool) (data.StagingResources, error) {
 		res := data.StagingResources{Store: world.Store, Strategy: b.Strategy(world.Provider())}
 		if svcCap.HasNamespaces {
 			res.StrategyFor = func(string) (staging.FullStrategy, error) { return b.Strategy(world.Provider()), nil }
@@ -90,7 +90,7 @@ func lifecycleNewTUI(world *lifecycletest.World, p provider.Provider, service st
 		// Nothing is ever staged for the other service.
 		other := lo.Must(binding.Lookup(p, provider.KindSecret))
 		otherCap, _ := capability.Service(p, string(staging.ServiceSecret))
-		targets = append(targets, data.NewStagingService(otherCap, "other", func(context.Context) (data.StagingResources, error) {
+		targets = append(targets, data.NewStagingService(otherCap, "other", func(context.Context, bool) (data.StagingResources, error) {
 			return data.StagingResources{Store: world.Store, Strategy: other.Strategy(world.Provider())}, nil
 		}))
 	}
@@ -109,7 +109,7 @@ func (f lifecycleTUI) Do(ctx context.Context, command, value string) error {
 	case "add", "directCreate":
 		_, err = f.mutator.Create(ctx, key, value, "", "", command == "add")
 	case "edit", "directUpdate":
-		_, err = f.mutator.Update(ctx, key, value, "", "", f.world.Shown(), command == "edit")
+		_, err = f.mutator.Update(ctx, key, value, "", "", f.world.Shown(), command == "edit", false)
 	case "delete", "directDelete":
 		_, err = f.mutator.Delete(ctx, key, false, lifecycletest.Recovery, command == "delete")
 	case "tagSet":
@@ -136,7 +136,7 @@ func (f lifecycleTUI) Do(ctx context.Context, command, value string) error {
 }
 
 func (f lifecycleTUI) Apply(ctx context.Context, force bool) (lifecycletest.Applied, error) {
-	results, err := data.StagingApplyAll(ctx, f.targets, force)
+	results, err := data.StagingApplyAll(ctx, f.targets, data.StagingApplyOptions{IgnoreConflicts: force})
 
 	var applied lifecycletest.Applied
 

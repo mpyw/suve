@@ -326,7 +326,7 @@ suve azure secret update --yes my-api-key "new-value" --vault-name my-vault
 ```
 
 > [!NOTE]
-> In Key Vault, tags and the content type belong to a version, and a new version starts without them. suve copies them from the current version. If it cannot read them, it writes nothing and reports an error. `suve azure stage apply` and `suve azure stage secret apply` do the same and have the same option. The GUI and the TUI always copy them.
+> In Key Vault, tags and the content type belong to a version, and a new version starts without them. suve copies them from the current version. If it cannot read them, it writes nothing and reports an error. `suve azure stage apply` and `suve azure stage secret apply` do the same and have the same option. In the GUI and the TUI, turn off **Keep tags and content type** when you apply an edit immediately or apply staged changes.
 >
 > The expiry date, the activation date and the enabled state are not copied.
 

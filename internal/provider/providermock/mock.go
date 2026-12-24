@@ -136,3 +136,16 @@ func (s *Store) Restore(ctx context.Context, name string) error {
 
 	return s.RestoreFunc(ctx, name)
 }
+
+// TagCarrier is a Store whose tags belong to a version (provider.TagCarrier).
+type TagCarrier struct {
+	*Store
+
+	// Dropping is the store that WithoutTagCarry returns.
+	Dropping *Store
+}
+
+var _ provider.TagCarrier = (*TagCarrier)(nil)
+
+// WithoutTagCarry returns Dropping.
+func (c *TagCarrier) WithoutTagCarry() provider.Store { return c.Dropping }

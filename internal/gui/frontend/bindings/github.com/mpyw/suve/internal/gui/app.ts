@@ -311,10 +311,11 @@ export function SecretShow(specStr: string): $CancellablePromise<$models.SecretS
 /**
  * SecretUpdate updates an existing secret. An empty description preserves the
  * existing one (a no-op), matching the CLI/adapter contract; Azure Key Vault
- * drops it server-side (#767).
+ * drops it server-side (#767). With dropTags, a service with per-version tags does
+ * not copy the tags and the content type of the current version.
  */
-export function SecretUpdate(name: string, value: string, description: string): $CancellablePromise<$models.SecretUpdateResult | null> {
-    return $Call.ByID(224707817, name, value, description).then(($result: any) => {
+export function SecretUpdate(name: string, value: string, description: string, dropTags: boolean): $CancellablePromise<$models.SecretUpdateResult | null> {
+    return $Call.ByID(224707817, name, value, description, dropTags).then(($result: any) => {
         return $$createType35($result);
     });
 }
@@ -360,10 +361,12 @@ export function StagingAddTag(service: string, name: string, key: string, value:
 }
 
 /**
- * StagingApply applies staged changes for a service.
+ * StagingApply applies staged changes for a service. With dropTags, a value change
+ * of a service with per-version tags does not copy the tags and the content type
+ * of the current version.
  */
-export function StagingApply(service: string, ignoreConflicts: boolean): $CancellablePromise<$models.StagingApplyResult | null> {
-    return $Call.ByID(4270590827, service, ignoreConflicts).then(($result: any) => {
+export function StagingApply(service: string, ignoreConflicts: boolean, dropTags: boolean): $CancellablePromise<$models.StagingApplyResult | null> {
+    return $Call.ByID(4270590827, service, ignoreConflicts, dropTags).then(($result: any) => {
         return $$createType41($result);
     });
 }
@@ -375,10 +378,10 @@ export function StagingApply(service: string, ignoreConflicts: boolean): $Cancel
  * applied, so a conflict in one service leaves every service unapplied and
  * staged. Like StagingApply, a conflict rejection or a per-entry failure returns
  * the populated result with a nil error; only a hard failure (nothing applied,
- * nothing to show) is an error.
+ * nothing to show) is an error. dropTags is that of StagingApply.
  */
-export function StagingApplyAll(ignoreConflicts: boolean): $CancellablePromise<$models.StagingApplyResult | null> {
-    return $Call.ByID(3479256302, ignoreConflicts).then(($result: any) => {
+export function StagingApplyAll(ignoreConflicts: boolean, dropTags: boolean): $CancellablePromise<$models.StagingApplyResult | null> {
+    return $Call.ByID(3479256302, ignoreConflicts, dropTags).then(($result: any) => {
         return $$createType41($result);
     });
 }

@@ -142,7 +142,9 @@ func (d *tagForm) Update(msg tea.Msg) (Model, tea.Cmd) {
 		d.disarm()
 	}
 
-	if d.busy {
+	// The popup opens on a completed form. Any message that reaches that form, such as
+	// a cursor blink, would open the popup again and reset its choices.
+	if d.busy || d.confirming {
 		return d, nil
 	}
 

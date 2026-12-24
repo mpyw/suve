@@ -106,11 +106,7 @@ func KeyVaultStore(ctx context.Context) (provider.Store, error) {
 		return nil, err
 	}
 
-	if carrier, ok := store.(provider.TagCarrier); ok && sc.dropKeyVaultTags {
-		return carrier.WithoutTagCarry(), nil
-	}
-
-	return store, nil
+	return provider.CarryTags(store, sc.dropKeyVaultTags), nil
 }
 
 // AppConfigStore resolves a provider.Store for the Azure App Configuration

@@ -16,6 +16,11 @@ import (
 //nolint:gochecknoglobals // immutable dialog-local binding
 var confirmExecuteKey = key.NewBinding(key.WithKeys("enter"))
 
+// confirmToggleKey toggles the keep-tags checkbox while the popup shows it.
+//
+//nolint:gochecknoglobals // immutable dialog-local binding
+var confirmToggleKey = key.NewBinding(key.WithKeys("space"))
+
 // confirmResult is what a key press did to the mode-confirm popup.
 type confirmResult int
 
@@ -41,6 +46,10 @@ const (
 //declscope:shared
 type modeConfirm struct {
 	staged bool
+	// asksTags offers the keep-tags checkbox for an immediate write. A staged write
+	// has no such choice, because the apply decides.
+	asksTags bool
+	dropTags bool
 	//declscope:private
 	title string
 }
@@ -54,8 +63,9 @@ func newModeConfirm(title string, staged bool) modeConfirm {
 }
 
 // Update folds a key press into the popup: ←/↑ pick Stage, →/↓ pick Apply
-// immediately, enter commits, esc goes back. Any other key is ignored (the popup
-// swallows it so it never leaks into the form underneath).
+// immediately, space toggles the keep-tags checkbox, enter commits, esc goes back.
+// Any other key is ignored (the popup swallows it so it never leaks into the form
+// underneath).
 func (c *modeConfirm) Update(msg tea.KeyPressMsg) confirmResult {
 	switch {
 	case key.Matches(msg, escKey):
@@ -66,21 +76,36 @@ func (c *modeConfirm) Update(msg tea.KeyPressMsg) confirmResult {
 		c.staged = true
 	case key.Matches(msg, navRight), key.Matches(msg, navDown), key.Matches(msg, navInc):
 		c.staged = false
+	case key.Matches(msg, confirmToggleKey) && c.showsTags():
+		c.dropTags = !c.dropTags
 	}
 
 	return confirmNone
 }
 
+// showsTags reports whether the keep-tags checkbox is visible.
+func (c *modeConfirm) showsTags() bool { return c.asksTags && !c.staged }
+
 // View renders the popup body: the owning dialog's title, the Stage/Apply radio
-// (the same modeLabel the dialogs have always drawn), and the key hint.
+// (the same modeLabel the dialogs have always drawn), the keep-tags checkbox when
+// it applies, and the key hint.
 func (c *modeConfirm) View(st styles.Styles) string {
 	var b strings.Builder
 
 	b.WriteString(st.PaneTitle.Render(c.title))
 	b.WriteString("\n\n")
 	b.WriteString(modeLabel(c.staged))
+
+	hint := "←→: choose · enter: confirm · esc: back"
+
+	if c.showsTags() {
+		b.WriteString("\n\n" + checkbox(!c.dropTags) + " " + keepTagsLabel)
+
+		hint = "←→: choose · space: toggle · enter: confirm · esc: back"
+	}
+
 	b.WriteString("\n\n")
-	b.WriteString(st.PageHint.Render("←→: choose · enter: confirm · esc: back"))
+	b.WriteString(st.PageHint.Render(hint))
 
 	return b.String()
 }

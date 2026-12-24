@@ -19,6 +19,7 @@ internal/provider/providermock/mock.go: unreachable func: Store.Delete
 internal/provider/providermock/mock.go: unreachable func: Store.Tag
 internal/provider/providermock/mock.go: unreachable func: Store.Untag
 internal/provider/providermock/mock.go: unreachable func: Store.Restore
+internal/provider/providermock/mock.go: unreachable func: TagCarrier.WithoutTagCarry
 
 # testutil.MockStore: an in-memory staging store double (package
 # internal/staging/store/testutil), plus its constructor and private deep-clone

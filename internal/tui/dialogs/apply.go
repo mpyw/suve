@@ -20,6 +20,7 @@ import (
 // Apply confirm-phase button region IDs (the results phase reuses regionClose).
 const (
 	applyRegionIgnore = "ignore"
+	applyRegionTags   = "keep-tags"
 	applyRegionApply  = "apply"
 	applyRegionCancel = "apply-cancel"
 )
@@ -37,6 +38,7 @@ type applyControl int
 
 const (
 	applyCtrlIgnore applyControl = iota
+	applyCtrlTags
 	ctrlApply
 	ctrlApplyCancel
 )
@@ -90,12 +92,15 @@ type applyDialog struct {
 	tagCount   int
 	styles     styles.Styles
 
-	ignoreConflicts bool
-	focus           int
-	phase           applyPhase
-	results         []data.StagingApplyResult
-	err             string
-	title           string
+	opts data.StagingApplyOptions
+	// tagsLabel labels the keep-tags checkbox. It is empty when no target has
+	// per-version tags, and then there is no checkbox.
+	tagsLabel string
+	focus     applyControl
+	phase     applyPhase
+	results   []data.StagingApplyResult
+	err       string
+	title     string
 	// vp scrolls the results body when it is taller than the box can show; the
 	// title and close hint are rendered outside it so they stay pinned.
 	vp viewport.Model
@@ -117,7 +122,23 @@ func NewApply(in ApplyInput) Model {
 		tagCount:   in.TagCount,
 		styles:     in.Styles,
 		title:      in.Title,
+		tagsLabel:  applyTagsLabel(in.Targets),
 		vp:         viewport.New(),
+	}
+}
+
+// applyTagsLabel labels the keep-tags checkbox. An apply-all names the service it is
+// about, because the others keep their tags either way.
+func applyTagsLabel(targets []data.StagingService) string {
+	target, ok := lo.Find(targets, func(s data.StagingService) bool { return s.Capability().TagsPerVersion })
+
+	switch {
+	case !ok:
+		return ""
+	case len(targets) > 1:
+		return keepTagsLabel + " (" + target.Label() + ")"
+	default:
+		return keepTagsLabel
 	}
 }
 
@@ -167,7 +188,7 @@ func (d *applyDialog) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 // handleClick reduces a click to the same action its key equivalent performs: in
 // the results phase the close hint closes (like enter); in the confirm phase the
-// ignore/apply/cancel controls each focus + activate. Busy swallows clicks (the
+// ignore/keep-tags/apply/cancel controls each focus + activate. Busy swallows clicks (the
 // #568 double-fire guard).
 func (d *applyDialog) handleClick(msg tea.MouseClickMsg) (Model, tea.Cmd) {
 	if d.phase == applyPhaseBusy {
@@ -189,11 +210,13 @@ func (d *applyDialog) handleClick(msg tea.MouseClickMsg) (Model, tea.Cmd) {
 
 	switch id {
 	case applyRegionIgnore:
-		d.focus = int(applyCtrlIgnore)
+		d.focus = applyCtrlIgnore
+	case applyRegionTags:
+		d.focus = applyCtrlTags
 	case applyRegionApply:
-		d.focus = int(ctrlApply)
+		d.focus = ctrlApply
 	case applyRegionCancel:
-		d.focus = int(ctrlApplyCancel)
+		d.focus = ctrlApplyCancel
 	default:
 		return d, nil
 	}
@@ -233,15 +256,20 @@ func (d *applyDialog) handleConfirmKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 }
 
 func (d *applyDialog) move(delta int) {
-	const n = 3 // ignore, apply, cancel
+	const n = ctrlApplyCancel + 1
 
-	d.focus = ((d.focus+delta)%n + n) % n
+	d.focus = (d.focus + applyControl(delta) + n) % n
+	if d.focus == applyCtrlTags && d.tagsLabel == "" {
+		d.move(delta)
+	}
 }
 
 func (d *applyDialog) activate() (Model, tea.Cmd) {
-	switch applyControl(d.focus) {
+	switch d.focus {
 	case applyCtrlIgnore:
-		d.ignoreConflicts = !d.ignoreConflicts
+		d.opts.IgnoreConflicts = !d.opts.IgnoreConflicts
+	case applyCtrlTags:
+		d.opts.DropTags = !d.opts.DropTags
 	case ctrlApply:
 		d.phase = applyPhaseBusy
 
@@ -259,10 +287,10 @@ func (d *applyDialog) activate() (Model, tea.Cmd) {
 func (d *applyDialog) applyCmd() tea.Cmd {
 	ctx := d.ctx
 	targets := d.targets
-	ignore := d.ignoreConflicts
+	opts := d.opts
 
 	return func() tea.Msg {
-		results, err := data.StagingApplyAll(ctx, targets, ignore)
+		results, err := data.StagingApplyAll(ctx, targets, opts)
 
 		return applyResultsMsg{results: results, err: err}
 	}
@@ -295,33 +323,46 @@ func (d *applyDialog) confirmView() string {
 		return b.String()
 	}
 
-	ignoreRow := d.confirmRow(applyCtrlIgnore, checkbox(d.ignoreConflicts)+" Ignore conflicts")
+	ignoreRow := d.confirmRow(applyCtrlIgnore, checkbox(d.opts.IgnoreConflicts)+" Ignore conflicts")
 	applyBtn := d.confirmRow(ctrlApply, "[ Apply ]")
 	cancelBtn := d.confirmRow(ctrlApplyCancel, "[ Cancel ]")
 
 	b.WriteString(ignoreRow)
+
+	// The ignore row sits below the title, its blank line, the target/changes lines,
+	// and their blank line. The keep-tags row is right below it, and the Apply/Cancel
+	// buttons come after one more blank line.
+	ignoreY := lipgloss.Height(title) + 1 + lipgloss.Height(target) + lipgloss.Height(changes) + 1
+	buttonY := ignoreY + lipgloss.Height(ignoreRow) + 1
+	applyW := lipgloss.Width(applyBtn)
+	regions := []*lipgloss.Layer{
+		hit.Region(applyRegionIgnore, 0, ignoreY, max(lipgloss.Width(ignoreRow), 1), 1),
+	}
+
+	if d.tagsLabel != "" {
+		row := d.confirmRow(applyCtrlTags, checkbox(!d.opts.DropTags)+" "+d.tagsLabel)
+		b.WriteString("\n" + row)
+
+		regions = append(regions, hit.Region(applyRegionTags, 0, ignoreY+1, lipgloss.Width(row), 1))
+		buttonY++
+	}
+
 	b.WriteString("\n\n")
 	b.WriteString(applyBtn + "    " + cancelBtn)
 	b.WriteString("\n\n")
 	b.WriteString(d.styles.PageHint.Render("↑↓: move · space/enter: toggle/confirm · esc: cancel"))
 
-	// The ignore row sits below the title, its blank line, the target/changes
-	// lines, and their blank line; the Apply/Cancel buttons one blank line below it.
-	ignoreY := lipgloss.Height(title) + 1 + lipgloss.Height(target) + lipgloss.Height(changes) + 1
-	buttonY := ignoreY + lipgloss.Height(ignoreRow) + 1
-	applyW := lipgloss.Width(applyBtn)
-	d.hits = hit.New(
-		hit.Region(applyRegionIgnore, 0, ignoreY, max(lipgloss.Width(ignoreRow), 1), 1),
+	d.hits = hit.New(append(regions,
 		hit.Region(applyRegionApply, 0, buttonY, applyW, 1),
 		hit.Region(applyRegionCancel, applyW+buttonGap, buttonY, lipgloss.Width(cancelBtn), 1),
-	)
+	)...)
 
 	return b.String()
 }
 
 // confirmRow renders a focusable confirm control, marking the focused one.
 func (d *applyDialog) confirmRow(c applyControl, label string) string {
-	if applyControl(d.focus) == c {
+	if d.focus == c {
 		return d.styles.StatusValue.Render("▸ " + label)
 	}
 

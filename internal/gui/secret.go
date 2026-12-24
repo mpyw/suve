@@ -267,8 +267,9 @@ func (a *App) SecretCreate(name, value, description string) (*SecretCreateResult
 
 // SecretUpdate updates an existing secret. An empty description preserves the
 // existing one (a no-op), matching the CLI/adapter contract; Azure Key Vault
-// drops it server-side (#767).
-func (a *App) SecretUpdate(name, value, description string) (*SecretUpdateResult, error) {
+// drops it server-side (#767). With dropTags, a service with per-version tags does
+// not copy the tags and the content type of the current version.
+func (a *App) SecretUpdate(name, value, description string, dropTags bool) (*SecretUpdateResult, error) {
 	store, err := a.secretStore()
 	if err != nil {
 		return nil, err
@@ -278,7 +279,7 @@ func (a *App) SecretUpdate(name, value, description string) (*SecretUpdateResult
 		description = ""
 	}
 
-	uc := &secret.UpdateUseCase{Store: store}
+	uc := &secret.UpdateUseCase{Store: provider.CarryTags(store, dropTags)}
 
 	result, err := uc.Execute(a.ctx, secret.UpdateInput{
 		Name:        name,

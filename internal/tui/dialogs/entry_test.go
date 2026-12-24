@@ -899,3 +899,87 @@ func TestEntryForm_EditPassesBase(t *testing.T) {
 	assert.True(t, mut.updateCalled)
 	assert.Equal(t, &base, mut.base)
 }
+
+// TestEntryForm_KeepTags pins the keep-tags checkbox of the Stage/Apply popup: an
+// immediate edit of a service with per-version tags shows it checked, and space
+// clears it (#1180).
+func TestEntryForm_KeepTags(t *testing.T) {
+	t.Parallel()
+
+	open := func(t *testing.T, svcCap capability.ServiceCapability, edit bool) (*entryForm, *fakeMutator) {
+		t.Helper()
+
+		d, mut := newEntry(t, svcCap, edit)
+		_, _ = d.beginSubmit()
+		require.True(t, d.confirming)
+
+		return d, mut
+	}
+
+	t.Run("space drops the tags", func(t *testing.T) {
+		t.Parallel()
+
+		d, mut := open(t, keyVaultCap(), true)
+		assert.NotContains(t, d.View(), keepTagsLabel, "staging leaves the choice to the apply")
+
+		_, _ = d.Update(keyRight())
+		assert.Contains(t, d.View(), "[x] "+keepTagsLabel)
+
+		_, _ = d.Update(keyMsg(' '))
+		assert.Contains(t, d.View(), "[ ] "+keepTagsLabel)
+
+		_, cmd := d.Update(keyEnter())
+		execCmd(t, cmd)
+		assert.False(t, mut.staged)
+		assert.True(t, mut.dropTags)
+	})
+
+	t.Run("the tags are kept by default", func(t *testing.T) {
+		t.Parallel()
+
+		d, mut := open(t, keyVaultCap(), true)
+		_, _ = d.Update(keyMsg(' ')) // the box is not visible yet
+		_, _ = d.Update(keyRight())
+		_, cmd := d.Update(keyEnter())
+		execCmd(t, cmd)
+		assert.True(t, mut.updateCalled)
+		assert.False(t, mut.dropTags)
+	})
+
+	for name, tt := range map[string]struct {
+		svcCap capability.ServiceCapability
+		edit   bool
+	}{
+		"a create has no tags to keep":     {svcCap: keyVaultCap()},
+		"tags of the resource always stay": {svcCap: awsSecretCap(), edit: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			d, _ := open(t, tt.svcCap, tt.edit)
+			_, _ = d.Update(keyRight())
+			assert.NotContains(t, d.View(), keepTagsLabel)
+		})
+	}
+}
+
+// TestEntryForm_ConfirmSurvivesOtherMessages pins that a message meant for the
+// completed form, such as a cursor blink, does not reset the choices of the open
+// popup (#1180).
+func TestEntryForm_ConfirmSurvivesOtherMessages(t *testing.T) {
+	t.Parallel()
+
+	d, mut := newEntry(t, keyVaultCap(), true)
+	d.form.State = huh.StateCompleted
+	_, _ = d.Update(struct{}{})
+	require.True(t, d.confirming)
+
+	for _, msg := range []tea.Msg{keyRight(), struct{}{}, keyMsg(' '), struct{}{}} {
+		_, _ = d.Update(msg)
+	}
+
+	_, cmd := d.Update(keyEnter())
+	execCmd(t, cmd)
+	assert.False(t, mut.staged, "the choice of Apply immediately is kept")
+	assert.True(t, mut.dropTags, "the cleared checkbox is kept")
+}

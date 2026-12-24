@@ -177,6 +177,16 @@ type TagCarrier interface {
 	WithoutTagCarry() Store
 }
 
+// CarryTags returns the store to write with. With drop set, a TagCarrier copies no
+// tags. Any other store is returned as it is.
+func CarryTags(store Store, drop bool) Store {
+	if carrier, ok := store.(TagCarrier); ok && drop {
+		return carrier.WithoutTagCarry()
+	}
+
+	return store
+}
+
 // Factory builds a Store for a scope + kind. It returns ErrUnsupportedKind if
 // the provider does not offer that kind (e.g. GoogleCloud has no param store).
 type Factory interface {

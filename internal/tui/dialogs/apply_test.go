@@ -354,7 +354,7 @@ func TestApply_ConflictThenIgnoreReapply(t *testing.T) {
 	d2, cmd = d2.Update(pressEnter()) // confirm
 	d2 = drive(t, d2, cmd)
 
-	assert.Equal(t, []bool{true}, svc2.applied, "the re-apply passed ignoreConflicts=true")
+	assert.Equal(t, []data.StagingApplyOptions{{IgnoreConflicts: true}}, svc2.applied, "the re-apply passed ignoreConflicts=true")
 	assert.Contains(t, d2.View(), "updated", "the re-apply succeeded")
 	assert.NotContains(t, d2.View(), "conflict", "no conflict on the ignore-conflicts re-apply")
 }
@@ -422,9 +422,9 @@ func TestApply_MouseClickConfirmControls(t *testing.T) {
 
 	// Ignore checkbox click toggles ignoreConflicts (like enter on it).
 	d := newDialog()
-	require.False(t, d.ignoreConflicts)
+	require.False(t, d.opts.IgnoreConflicts)
 	_, _ = d.Update(clickAt(t, d.hits, applyRegionIgnore))
-	assert.True(t, d.ignoreConflicts, "clicking the Ignore checkbox toggles it")
+	assert.True(t, d.opts.IgnoreConflicts, "clicking the Ignore checkbox toggles it")
 
 	// Apply button click confirms: busy + fan-out command (like focus Apply + enter).
 	d = newDialog()
@@ -481,4 +481,51 @@ func TestApply_ResultsKeepEachNamespace(t *testing.T) {
 	assert.Contains(t, body, "✓ updated  /app/config [prod]")
 	assert.Contains(t, body, "✓ tags  /app/config [prod]")
 	assert.Contains(t, body, "⚠ /app/config [prod] applied but could not be unstaged")
+}
+
+// TestApply_KeepTags pins the keep-tags checkbox of the apply dialog: it is there
+// only for a target with per-version tags, starts checked, and clearing it by key or
+// click drops the tags (#1180).
+func TestApply_KeepTags(t *testing.T) {
+	t.Parallel()
+
+	param := &stubStaging{service: "param", label: "App Configuration", svcCap: appConfigCap()}
+	open := func(targets ...data.StagingService) *applyDialog {
+		m := NewApply(ApplyInput{Ctx: t.Context(), Targets: targets, Title: "Apply", EntryCount: 1, Styles: styles.New()})
+		_ = m.View()
+		d, ok := m.(*applyDialog)
+		require.True(t, ok)
+
+		return d
+	}
+
+	for name, uncheck := range map[string]func(d *applyDialog){
+		"key": func(d *applyDialog) {
+			_, _ = d.Update(pressDown())
+			_, _ = d.Update(keyMsg(' '))
+		},
+		"click": func(d *applyDialog) { _, _ = d.Update(clickAt(t, d.hits, applyRegionTags)) },
+		"none":  func(*applyDialog) {},
+	} {
+		vault := &stubStaging{service: "secret", label: "Key Vault", svcCap: keyVaultCap()}
+		d := open(vault)
+		assert.Contains(t, d.View(), "[x] "+keepTagsLabel, name)
+
+		uncheck(d)
+		_ = d.View()
+
+		_, cmd := d.Update(clickAt(t, d.hits, applyRegionApply))
+		execCmd(t, cmd)
+		assert.Equal(t, []data.StagingApplyOptions{{DropTags: name != "none"}}, vault.applied, name)
+	}
+
+	assert.Contains(t, open(param, &stubStaging{label: "Key Vault", svcCap: keyVaultCap()}).View(), keepTagsLabel+" (Key Vault)")
+
+	d := open(param)
+	assert.NotContains(t, d.View(), keepTagsLabel)
+
+	_, _ = d.Update(pressDown())
+	assert.Equal(t, ctrlApply, d.focus, "the focus skips the absent checkbox")
+	_, _ = d.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	assert.Equal(t, applyCtrlIgnore, d.focus)
 }
