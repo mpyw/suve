@@ -579,7 +579,7 @@ func TestUpdate_FocusedFilterCapturesGlobalKeys(t *testing.T) {
 	assert.Equal(t, 0, m.activeTab, "1 typed into the filter must not switch tabs")
 
 	// The characters reached the input: the rendered header echoes the filter value.
-	assert.Contains(t, m.render(), "q1", "q and 1 were typed into the filter")
+	assert.Contains(t, m.View().Content, "q1", "q and 1 were typed into the filter")
 
 	// ctrl+c still force-quits even while the input is focused.
 	_, escCmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})

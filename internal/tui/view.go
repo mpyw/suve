@@ -48,15 +48,12 @@ func (m *App) View() tea.View {
 		return view
 	}
 
-	screen := m.render()
+	screen, cursor := m.render()
 	view.SetContent(screen)
 	// Set the real terminal cursor at the focused text field's caret so a visible
 	// caret is drawn there — a bubbles text input's virtual cursor alone does not
-	// surface one under AltScreen (#765). The caret is read from the composited
-	// screen we just built, so it tracks the focused field wherever it is drawn: a
-	// dialog's input (create/edit/tag/restore) or a page's own (the browser's
-	// prefix/filter).
-	view.Cursor = m.screenCursor(screen)
+	// surface one under AltScreen (#765).
+	view.Cursor = cursor
 
 	return view
 }
@@ -69,8 +66,9 @@ func (m *App) renderTooSmall() string {
 }
 
 // render composes status bar / tab bar / separator / page body / status line /
-// help bar, and overlays any dialogs as lipgloss layers.
-func (m *App) render() string {
+// help bar, and overlays any dialogs as lipgloss layers. It also returns the
+// terminal cursor of the focused text field (see screenCursor).
+func (m *App) render() (string, *tea.Cursor) {
 	status := m.statusBar().View(m.width)
 	tabbar := m.tabBar().View(m.width)
 	separator := m.styles.Separator.Render(strings.Repeat("─", m.width))
@@ -96,7 +94,7 @@ func (m *App) render() string {
 	base := strings.Join(rows, "\n")
 
 	if len(m.dialogs) == 0 {
-		return base
+		return base, m.screenCursor(base, 0, 0)
 	}
 
 	return m.overlayDialogs(base)
@@ -226,25 +224,33 @@ func (c composedHelp) FullHelp() [][]key.Binding {
 // overlayDialogs draws each dialog as a centered lipgloss v2 layer over the page
 // (later dialogs on top) and rebuilds the overlay hit map: one region per dialog
 // box at the same centered position, so a modal click is resolved and un-offset
-// against the very layer that was drawn.
-func (m *App) overlayDialogs(base string) string {
-	canvas := lipgloss.NewCanvas(m.width, m.height)
-	canvas.Compose(lipgloss.NewLayer(base))
+// against the very layer that was drawn. The cursor is that of the top dialog, which
+// has the input: the page around the dialogs stays visible and may show a caret too.
+func (m *App) overlayDialogs(base string) (string, *tea.Cursor) {
+	var cursor *tea.Cursor
 
+	layers := make([]*lipgloss.Layer, 0, 1+len(m.dialogs))
+	layers = append(layers, lipgloss.NewLayer(base))
 	regions := make([]*lipgloss.Layer, 0, len(m.dialogs))
 
 	for i, d := range m.dialogs {
 		box := m.styles.Dialog.Render(d.View())
 		x := max((m.width-lipgloss.Width(box))/2, 0)   //nolint:mnd // centered horizontally
 		y := max((m.height-lipgloss.Height(box))/2, 0) //nolint:mnd // centered vertically
-		canvas.Compose(lipgloss.NewLayer(box).X(x).Y(y))
+		layers = append(layers, lipgloss.NewLayer(box).X(x).Y(y).Z(i+1))
 		regions = append(regions,
 			hit.Region(strconv.Itoa(i), x, y, lipgloss.Width(box), lipgloss.Height(box)).Z(i))
+		cursor = m.screenCursor(box, x, y)
 	}
 
 	m.dialogHits = hit.New(regions...)
 
-	return canvas.Render()
+	// Only a Compositor applies the position of a layer. A Canvas draws a bare layer
+	// over its whole area (#1181).
+	canvas := lipgloss.NewCanvas(m.width, m.height)
+	canvas.Compose(lipgloss.NewCompositor(layers...))
+
+	return canvas.Render(), cursor
 }
 
 // dialogFrameOffset is the (left, top) content inset the shell's dialog frame
