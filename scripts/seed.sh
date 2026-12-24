@@ -203,10 +203,9 @@ seed_azure_secret() {
   require_env SUVE_AZURE_KEYVAULT_ENDPOINT "Azure Key Vault" "--azure-keyvault" || return 0
   echo "==> Seeding Azure Key Vault…"
 
-  # Key Vault tags live on a secret *version* (read-modify-write against the
-  # current one), and each update mints a fresh version with no tags. Tag v1 and
-  # the latest v3 but not the middle v2, so the per-version nature is visible in
-  # `azure secret log`: v1 → tagged, v2 → bare, v3 (current) → tagged.
+  # Key Vault tags live on a secret *version*, and an update copies those of the
+  # current version to the new one. In `azure secret log`, v1 and v2 show
+  # imported=legacy, and v3 (current) shows it with the two tags added to v3.
   run azure secret create suve-demo-db-password "db-pass-v1"
   run azure secret tag suve-demo-db-password imported=legacy
   run azure secret update --yes suve-demo-db-password "db-pass-v2"
