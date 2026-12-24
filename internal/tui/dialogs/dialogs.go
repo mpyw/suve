@@ -143,6 +143,10 @@ var (
 	navSelect = key.NewBinding(key.WithKeys("enter", "space"))
 )
 
+// keepTagsLabel names the choice to copy the tags and the content type of the current
+// version to the new one (capability TagsPerVersion).
+const keepTagsLabel = "Keep tags and content type"
+
 // checkbox renders a "[x]"/"[ ]" checkbox.
 func checkbox(on bool) string {
 	if on {

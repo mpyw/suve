@@ -70,7 +70,7 @@ func (s *goldenStaging) Review(context.Context) (data.StagingReview, error) {
 	return s.review, nil
 }
 
-func (s *goldenStaging) Apply(context.Context, bool) (data.StagingApplyResult, error) {
+func (s *goldenStaging) Apply(context.Context, data.StagingApplyOptions) (data.StagingApplyResult, error) {
 	return s.applyResult, nil
 }
 
@@ -79,7 +79,7 @@ func (s *goldenStaging) Apply(context.Context, bool) (data.StagingApplyResult, e
 var errStubApplyUseCase = errors.New("stub: no apply use case")
 
 // ApplyUseCase is not supported by the stub (see errStubApplyUseCase).
-func (*goldenStaging) ApplyUseCase(context.Context) (*stagingusecase.ApplyUseCase, error) {
+func (*goldenStaging) ApplyUseCase(context.Context, data.StagingApplyOptions) (*stagingusecase.ApplyUseCase, error) {
 	return nil, errStubApplyUseCase
 }
 
@@ -461,6 +461,23 @@ func TestStaging_ApplyConfirmGolden(t *testing.T) { //nolint:paralleltest // gol
 	dialogGolden(t, newDialogHost(d, nil), "Ignore conflicts")
 }
 
+// TestStaging_ApplyConfirmKeyVaultGolden renders the apply-all confirmation of Azure,
+// with the keep-tags checkbox for Key Vault.
+func TestStaging_ApplyConfirmKeyVaultGolden(t *testing.T) { //nolint:paralleltest // goldenEnv sets NO_COLOR/TZ
+	goldenEnv(t)
+
+	d := dialogs.NewApply(dialogs.ApplyInput{
+		Ctx: context.Background(), Targets: []data.StagingService{
+			&goldenStaging{service: "param", label: "App Configuration", svcCap: goldenCap("azure", "param")},
+			&goldenStaging{service: "secret", label: "Key Vault", svcCap: goldenCap("azure", "secret")},
+		},
+		TargetLine: "azure · vault my-vault · store my-store",
+		Title:      "Apply staged changes — all", EntryCount: 2, TagCount: 1, Styles: styles.New(),
+	})
+
+	dialogGolden(t, newDialogHost(d, nil), "Keep tags")
+}
+
 // TestStaging_ApplyResultsGolden renders the apply results dialog including a
 // per-entry failure, a conflict, and a post-apply UnstageError warning.
 func TestStaging_ApplyResultsGolden(t *testing.T) { //nolint:paralleltest // goldenEnv sets NO_COLOR/TZ
@@ -555,7 +572,7 @@ func TestStaging_RoundTrip(t *testing.T) {
 	_, err := mut.Create(ctx, data.StagedKey{Name: "prod/api/new-key"}, "v1", "", "", true)
 	require.NoError(t, err)
 
-	svc := data.NewStagingService(svcCap, "Secret", func(context.Context) (data.StagingResources, error) {
+	svc := data.NewStagingService(svcCap, "Secret", func(context.Context, bool) (data.StagingResources, error) {
 		return data.StagingResources{Store: mockStore, Strategy: staging.NewAWSSecretStrategy(prov)}, nil
 	})
 
@@ -563,7 +580,7 @@ func TestStaging_RoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, before.EntryCount(), "the staged create is present before apply")
 
-	res, err := svc.Apply(ctx, false)
+	res, err := svc.Apply(ctx, data.StagingApplyOptions{})
 	require.NoError(t, err)
 	require.Empty(t, res.Conflicts, "no conflict for a create")
 

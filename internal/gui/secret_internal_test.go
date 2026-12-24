@@ -76,7 +76,7 @@ func TestSecretUpdate_ThreadsDescription(t *testing.T) {
 
 	app := &App{ctx: t.Context(), scope: provider.Scope{Provider: provider.ProviderAWS}}
 
-	_, err := app.SecretUpdate("my-secret", "v2", "rotated key")
+	_, err := app.SecretUpdate("my-secret", "v2", "rotated key", false)
 	require.NoError(t, err)
 	assert.Equal(t, "rotated key", gotDescription)
 }

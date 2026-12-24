@@ -56,7 +56,7 @@ func (m *secretMutator) Create(
 }
 
 func (m *secretMutator) Update(
-	ctx context.Context, key StagedKey, value, _, description string, base *time.Time, staged bool,
+	ctx context.Context, key StagedKey, value, _, description string, base *time.Time, staged, dropTags bool,
 ) (WriteOutcome, error) {
 	if staged {
 		return m.stage(func(strategy staging.FullStrategy, st store.ReadWriteOperator) (WriteOutcome, error) {
@@ -65,7 +65,7 @@ func (m *secretMutator) Update(
 		})
 	}
 
-	uc := &secret.UpdateUseCase{Store: m.store}
+	uc := &secret.UpdateUseCase{Store: provider.CarryTags(m.store, dropTags)}
 	_, err := uc.Execute(ctx, secret.UpdateInput{Name: key.Name, Value: value, Description: description})
 
 	return WriteOutcome{}, err

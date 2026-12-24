@@ -59,8 +59,8 @@ func (s *stubService) Review(context.Context) (data.StagingReview, error) {
 	return s.review, nil
 }
 
-func (s *stubService) Apply(_ context.Context, ignoreConflicts bool) (data.StagingApplyResult, error) {
-	s.applied = append(s.applied, ignoreConflicts)
+func (s *stubService) Apply(_ context.Context, opts data.StagingApplyOptions) (data.StagingApplyResult, error) {
+	s.applied = append(s.applied, opts.IgnoreConflicts)
 
 	return s.applyResult, s.applyErr
 }
@@ -70,7 +70,7 @@ func (s *stubService) Apply(_ context.Context, ignoreConflicts bool) (data.Stagi
 var errStubApplyUseCase = errors.New("stub: no apply use case")
 
 // ApplyUseCase is not supported by the stub (see errStubApplyUseCase).
-func (*stubService) ApplyUseCase(context.Context) (*stagingusecase.ApplyUseCase, error) {
+func (*stubService) ApplyUseCase(context.Context, data.StagingApplyOptions) (*stagingusecase.ApplyUseCase, error) {
 	return nil, errStubApplyUseCase
 }
 

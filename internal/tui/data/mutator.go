@@ -32,8 +32,12 @@ type Mutator interface {
 	//
 	// base is the modified time of the remote value the user was shown, nil when
 	// none was; a staged update takes it as its conflict base.
+	//
+	// dropTags makes an immediate update of a service with TagsPerVersion leave the
+	// tags and the content type of the current version behind. A staged update
+	// ignores it, because the apply decides.
 	Update(
-		ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
+		ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged, dropTags bool,
 	) (WriteOutcome, error)
 	// Delete stages or applies a delete. force/recoveryWindow apply only to a
 	// service with HasForceDelete/HasRecoveryWindow (AWS secret).

@@ -49,6 +49,7 @@
   let applyService = $state('');
   let resetService = $state('');
   let ignoreConflicts = $state(false);
+  let keepTags = $state(true);
   let modalLoading = $state(false);
   let modalError = $state('');
   let applyResult: gui.StagingApplyResult | null = $state(null);
@@ -145,10 +146,17 @@
   function openApplyModal(service: string) {
     applyService = service;
     ignoreConflicts = false;
+    keepTags = true;
     modalError = '';
     applyResult = null;
     showApplyModal = true;
   }
+
+  // The service of this apply whose tags belong to a version, if any. Only its
+  // updates can leave the tags and the content type behind.
+  const applyTagsService = $derived(
+    services.find((s) => s.tagsPerVersion && (applyService === 'all' ? stagedServices().includes(s.service) : s.service === applyService)),
+  );
 
   async function handleApply() {
     modalLoading = true;
@@ -161,8 +169,8 @@
       // (#982). Per-section apply passes a concrete service.
       const r = requireResult(
         applyService === 'all'
-          ? await StagingApplyAll(ignoreConflicts)
-          : await StagingApply(applyService, ignoreConflicts),
+          ? await StagingApplyAll(ignoreConflicts, !keepTags)
+          : await StagingApply(applyService, ignoreConflicts, !keepTags),
         'StagingApply',
       );
       // The backend marshals empty slices as null, so normalize the lists.
@@ -775,6 +783,12 @@
         <input type="checkbox" bind:checked={ignoreConflicts} />
         <span>Ignore conflicts</span>
       </label>
+      {#if applyTagsService}
+        <label class="checkbox-label">
+          <input type="checkbox" bind:checked={keepTags} />
+          <span>Keep tags and content type{applyService === 'all' ? ` (${applyTagsService.displayName})` : ''}</span>
+        </label>
+      {/if}
       <div class="form-actions">
         <button type="button" class="btn-secondary" onclick={closeApplyModal} disabled={modalLoading}>Cancel</button>
         <button type="button" class="btn-apply" onclick={handleApply} disabled={modalLoading}>

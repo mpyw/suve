@@ -1381,7 +1381,7 @@ func TestApp_StagingApply_ExecuteError(t *testing.T) {
 	)
 
 	require.NotPanics(t, func() {
-		result, err = app.StagingApply(string(staging.ServiceParam), false)
+		result, err = app.StagingApply(string(staging.ServiceParam), false, false)
 	})
 
 	require.Error(t, err)
@@ -1474,7 +1474,7 @@ func TestApp_StagingApply_NoStagedChanges(t *testing.T) {
 
 	app := setupStagingTestApp(t)
 
-	result, err := app.StagingApply(string(staging.ServiceParam), false)
+	result, err := app.StagingApply(string(staging.ServiceParam), false, false)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	assert.Empty(t, result.Conflicts)

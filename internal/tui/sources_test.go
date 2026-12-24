@@ -11,15 +11,18 @@ package tui
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/mpyw/suve/internal/domain"
 	"github.com/mpyw/suve/internal/provider"
 	"github.com/mpyw/suve/internal/provider/providermock"
 	"github.com/mpyw/suve/internal/staging"
+	"github.com/mpyw/suve/internal/tui/data"
 )
 
 // TestStagingScope_AWSIdentityMemoized proves the AWS caller identity that keys
@@ -274,4 +277,59 @@ func TestSourceFor_UnofferedService(t *testing.T) {
 	src, probe := f.sourceFor("param")
 	assert.Nil(t, src)
 	assert.Nil(t, probe)
+}
+
+// storeFactory is a provider.Factory that always returns one store.
+type storeFactory struct{ store provider.Store }
+
+func (f storeFactory) Store(context.Context, provider.Scope, provider.Kind) (provider.Store, error) {
+	return f.store, nil
+}
+
+// TestDropTags pins that an immediate update and an apply keep the tags of a Key
+// Vault secret unless they are told to drop them (#1180).
+func TestDropTags(t *testing.T) {
+	orig := registry
+	t.Cleanup(func() { registry = orig })
+
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SUVE_STAGING_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+
+	var wrote []string
+
+	recording := func(as string) *providermock.Store {
+		return &providermock.Store{
+			GetFunc: func(_ context.Context, name string, _ provider.VersionRef) (*domain.Entry, error) {
+				return &domain.Entry{Name: name, Value: "old", Type: domain.ValueTypeSecret, Version: domain.Version{ID: "1"}}, nil
+			},
+			PutFunc: func(context.Context, string, string, domain.ValueType, string, ...provider.WriteOption) (domain.Version, error) {
+				wrote = append(wrote, as)
+
+				return domain.Version{ID: "2"}, nil
+			},
+		}
+	}
+
+	registry = provider.NewRegistry()
+	registry.Register(provider.ProviderAzure, storeFactory{store: &providermock.TagCarrier{
+		Store: recording("kept"), Dropping: recording("dropped"),
+	}})
+
+	f := newSourceFactory(t.Context(), provider.Scope{Provider: provider.ProviderAzure, VaultName: "v"})
+	mutator, key := f.mutatorFor("secret"), data.StagedKey{Name: "s"}
+
+	for _, dropTags := range []bool{false, true} {
+		_, err := mutator.Update(t.Context(), key, "new", "", "", nil, false, dropTags)
+		require.NoError(t, err)
+
+		_, err = mutator.Update(t.Context(), key, "new", "", "", nil, true, false)
+		require.NoError(t, err)
+
+		_, err = data.StagingApplyAll(
+			t.Context(), []data.StagingService{f.stagingService("secret")}, data.StagingApplyOptions{DropTags: dropTags},
+		)
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, []string{"kept", "kept", "dropped", "dropped"}, wrote)
 }

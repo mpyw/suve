@@ -47,7 +47,7 @@ func newStagingService(
 	st, err := file.NewWorkingStore(provider.AWSScope("123456789012", "ap-northeast-1"))
 	require.NoError(t, err)
 
-	resolve := func(context.Context) (StagingResources, error) {
+	resolve := func(context.Context, bool) (StagingResources, error) {
 		res := StagingResources{
 			Store:    st,
 			Strategy: staging.NewAWSParamStrategy(provStore),
@@ -214,7 +214,7 @@ func TestStagingService_Apply_KeepsEachNamespace(t *testing.T) {
 	stageEntry(ctx, t, st, staging.EntryKey{Name: "/cfg/X", Namespace: "prod"}, update("staged-p"))
 	stageEntry(ctx, t, st, staging.EntryKey{Name: "/cfg/X"}, update("staged-null"))
 
-	out, err := svc.Apply(ctx, false)
+	out, err := svc.Apply(ctx, StagingApplyOptions{})
 	require.NoError(t, err)
 
 	require.Len(t, out.Entries, 2)
@@ -428,10 +428,10 @@ func stageApplyAllServices(
 	stage(staging.ServiceParam, "/app/p")
 	stage(staging.ServiceSecret, "app/s")
 
-	paramSvc := NewStagingService(mutatorAwsParamCap(t), "Parameter Store", func(context.Context) (StagingResources, error) {
+	paramSvc := NewStagingService(mutatorAwsParamCap(t), "Parameter Store", func(context.Context, bool) (StagingResources, error) {
 		return StagingResources{Store: mem, Strategy: staging.NewAWSParamStrategy(param.store)}, nil
 	})
-	secretSvc := NewStagingService(mutatorAwsSecretCap(t), "Secrets Manager", func(context.Context) (StagingResources, error) {
+	secretSvc := NewStagingService(mutatorAwsSecretCap(t), "Secrets Manager", func(context.Context, bool) (StagingResources, error) {
 		return StagingResources{Store: mem, Strategy: staging.NewAWSSecretStrategy(secret.store)}, nil
 	})
 
@@ -484,7 +484,7 @@ func TestStagingApplyAll_ConflictInOneServiceAppliesNothing(t *testing.T) {
 
 			services, param, secret, st := stageApplyAllServices(t, tt.paramConflicts, tt.secretConflicts)
 
-			results, err := StagingApplyAll(t.Context(), services, false)
+			results, err := StagingApplyAll(t.Context(), services, StagingApplyOptions{})
 			require.NoError(t, err, "a conflict rejection is reported in the results")
 			assert.Equal(t, tt.want, results, "only the conflicting services are reported, with only their conflicts")
 
@@ -503,7 +503,7 @@ func TestStagingApplyAll_IgnoreConflictsAppliesEveryService(t *testing.T) {
 
 	services, param, secret, _ := stageApplyAllServices(t, false, true)
 
-	results, err := StagingApplyAll(t.Context(), services, true)
+	results, err := StagingApplyAll(t.Context(), services, StagingApplyOptions{IgnoreConflicts: true})
 	require.NoError(t, err)
 
 	require.Len(t, results, 2)
@@ -524,7 +524,7 @@ func TestStagingApplyAll_PartialFailureIsReported(t *testing.T) {
 	services, param, secret, _ := stageApplyAllServices(t, false, false)
 	param.putErr = assert.AnError
 
-	results, err := StagingApplyAll(t.Context(), services, false)
+	results, err := StagingApplyAll(t.Context(), services, StagingApplyOptions{})
 	require.NoError(t, err, "a per-entry failure is reported in the results")
 
 	require.Len(t, results, 2)
@@ -541,11 +541,11 @@ func TestStagingApplyAll_ResolveErrorIsHard(t *testing.T) {
 	t.Parallel()
 
 	services, param, _, st := stageApplyAllServices(t, false, false)
-	broken := NewStagingService(mutatorAwsSecretCap(t), "Secrets Manager", func(context.Context) (StagingResources, error) {
+	broken := NewStagingService(mutatorAwsSecretCap(t), "Secrets Manager", func(context.Context, bool) (StagingResources, error) {
 		return StagingResources{}, assert.AnError
 	})
 
-	results, err := StagingApplyAll(t.Context(), []StagingService{services[0], broken}, false)
+	results, err := StagingApplyAll(t.Context(), []StagingService{services[0], broken}, StagingApplyOptions{})
 	require.ErrorIs(t, err, assert.AnError)
 	assert.Nil(t, results)
 	assert.Empty(t, param.puts)

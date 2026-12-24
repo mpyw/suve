@@ -138,7 +138,7 @@ func (f *sourceFactory) paramStagingResolver() data.StagingResolver {
 	build := f.strategyBuilder(provider.KindParam)
 	resolveStore := f.paramResolver()
 
-	return func(ctx context.Context) (data.StagingResources, error) {
+	return func(ctx context.Context, _ bool) (data.StagingResources, error) {
 		st, err := f.stagingStore(provider.KindParam)
 		if err != nil {
 			return data.StagingResources{}, err
@@ -176,7 +176,7 @@ func (f *sourceFactory) paramStagingResolver() data.StagingResolver {
 func (f *sourceFactory) secretStagingResolver() data.StagingResolver {
 	build := f.strategyBuilder(provider.KindSecret)
 
-	return func(ctx context.Context) (data.StagingResources, error) {
+	return func(ctx context.Context, dropTags bool) (data.StagingResources, error) {
 		st, err := f.stagingStore(provider.KindSecret)
 		if err != nil {
 			return data.StagingResources{}, err
@@ -187,7 +187,7 @@ func (f *sourceFactory) secretStagingResolver() data.StagingResolver {
 			return data.StagingResources{}, err
 		}
 
-		strategy, err := build(base)
+		strategy, err := build(provider.CarryTags(base, dropTags))
 		if err != nil {
 			return data.StagingResources{}, err
 		}

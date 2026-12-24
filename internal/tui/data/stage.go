@@ -137,6 +137,15 @@ type StagingResetResult struct {
 	ServiceLabel string
 }
 
+// StagingApplyOptions are the choices of one apply.
+type StagingApplyOptions struct {
+	// IgnoreConflicts applies over a remote value that changed since it was staged.
+	IgnoreConflicts bool
+	// DropTags makes a value change of a service with TagsPerVersion leave the tags
+	// and the content type of the current version behind.
+	DropTags bool
+}
+
 // StagingService is the review/apply/reset seam the staging page depends on for
 // one service. It wraps the internal/usecase/staging use cases over a
 // per-scope-cached staging store paired with a scope-matched strategy, mirroring
@@ -156,11 +165,11 @@ type StagingService interface {
 	// per-entry failure returns a POPULATED result (the detail is in its fields),
 	// not an error; only a hard store failure returns a non-nil error. Applying
 	// several services goes through StagingApplyAll instead.
-	Apply(ctx context.Context, ignoreConflicts bool) (StagingApplyResult, error)
+	Apply(ctx context.Context, opts StagingApplyOptions) (StagingApplyResult, error)
 	// ApplyUseCase builds the service's apply use case over its resolved store
 	// and strategy, so StagingApplyAll can join several services into one
 	// all-service apply.
-	ApplyUseCase(ctx context.Context) (*stagingusecase.ApplyUseCase, error)
+	ApplyUseCase(ctx context.Context, opts StagingApplyOptions) (*stagingusecase.ApplyUseCase, error)
 	// Reset unstages every staged change for the service.
 	Reset(ctx context.Context) (StagingResetResult, error)
 	// Unstage removes one item's staged entry and its staged tags.
@@ -186,8 +195,9 @@ type StagingResources struct {
 // StagingResolver lazily builds a service's staging resources. It is invoked
 // inside the async Review/Apply/Reset commands (never at page construction), so
 // touching the keychain/registry never blocks the update loop; a key-loss
-// hard-fail surfaces as the returned error.
-type StagingResolver func(ctx context.Context) (StagingResources, error)
+// hard-fail surfaces as the returned error. dropTags asks for a Strategy whose
+// writes copy no tags (provider.CarryTags).
+type StagingResolver func(ctx context.Context, dropTags bool) (StagingResources, error)
 
 // stagingService is the concrete StagingService over the staging use cases.
 type stagingService struct {
@@ -215,7 +225,7 @@ func (s *stagingService) Label() string                            { return s.la
 func (s *stagingService) Capability() capability.ServiceCapability { return s.svcCap }
 
 func (s *stagingService) Review(ctx context.Context) (StagingReview, error) {
-	res, err := s.resolve(ctx)
+	res, err := s.resolve(ctx, false)
 	if err != nil {
 		return StagingReview{}, err
 	}
@@ -275,8 +285,8 @@ func compareStagedKeys(aName, aNS, bName, bNS string) int {
 	return strings.Compare(aNS, bNS)
 }
 
-func (s *stagingService) ApplyUseCase(ctx context.Context) (*stagingusecase.ApplyUseCase, error) {
-	res, err := s.resolve(ctx)
+func (s *stagingService) ApplyUseCase(ctx context.Context, opts StagingApplyOptions) (*stagingusecase.ApplyUseCase, error) {
+	res, err := s.resolve(ctx, opts.DropTags)
 	if err != nil {
 		return nil, err
 	}
@@ -291,15 +301,15 @@ func (s *stagingService) ApplyUseCase(ctx context.Context) (*stagingusecase.Appl
 	return uc, nil
 }
 
-func (s *stagingService) Apply(ctx context.Context, ignoreConflicts bool) (StagingApplyResult, error) {
-	uc, err := s.ApplyUseCase(ctx)
+func (s *stagingService) Apply(ctx context.Context, opts StagingApplyOptions) (StagingApplyResult, error) {
+	uc, err := s.ApplyUseCase(ctx, opts)
 	if err != nil {
 		return StagingApplyResult{}, err
 	}
 
 	// A conflict/partial-failure returns a populated output with an error; only a
 	// nil output (a store read failure) is a hard error with nothing to show.
-	out, err := uc.Execute(ctx, stagingusecase.ApplyInput{IgnoreConflicts: ignoreConflicts})
+	out, err := uc.Execute(ctx, stagingusecase.ApplyInput{IgnoreConflicts: opts.IgnoreConflicts})
 	if out == nil {
 		return StagingApplyResult{}, err
 	}
@@ -318,9 +328,9 @@ func (s *stagingService) Apply(ctx context.Context, ignoreConflicts bool) (Stagi
 // staged changes. A rejection returns one result per conflicting target, holding
 // only its conflicts. As with Apply, a conflict or a per-entry failure is
 // reported in the results, and only a hard failure returns an error.
-func StagingApplyAll(ctx context.Context, targets []StagingService, ignoreConflicts bool) ([]StagingApplyResult, error) {
+func StagingApplyAll(ctx context.Context, targets []StagingService, opts StagingApplyOptions) ([]StagingApplyResult, error) {
 	if len(targets) == 1 {
-		res, err := targets[0].Apply(ctx, ignoreConflicts)
+		res, err := targets[0].Apply(ctx, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -334,7 +344,7 @@ func StagingApplyAll(ctx context.Context, targets []StagingService, ignoreConfli
 	labels := map[string]string{}
 
 	for _, target := range targets {
-		uc, err := target.ApplyUseCase(ctx)
+		uc, err := target.ApplyUseCase(ctx, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -343,7 +353,7 @@ func StagingApplyAll(ctx context.Context, targets []StagingService, ignoreConfli
 		labels[uc.Strategy.ServiceName()] = target.Label()
 	}
 
-	out, err := global.Execute(ctx, stagingusecase.GlobalApplyInput{IgnoreConflicts: ignoreConflicts})
+	out, err := global.Execute(ctx, stagingusecase.GlobalApplyInput{IgnoreConflicts: opts.IgnoreConflicts})
 	if out == nil {
 		return nil, err
 	}
@@ -417,7 +427,7 @@ func newStagingApplyResult(label string, out *stagingusecase.ApplyOutput) Stagin
 }
 
 func (s *stagingService) Reset(ctx context.Context) (StagingResetResult, error) {
-	res, err := s.resolve(ctx)
+	res, err := s.resolve(ctx, false)
 	if err != nil {
 		return StagingResetResult{}, err
 	}
@@ -466,7 +476,7 @@ func (s *stagingService) CancelRemoveTag(ctx context.Context, key StagedKey, tag
 }
 
 func (s *stagingService) unstageUseCase(ctx context.Context) (*stagingusecase.UnstageUseCase, error) {
-	res, err := s.resolve(ctx)
+	res, err := s.resolve(ctx, false)
 	if err != nil {
 		return nil, err
 	}

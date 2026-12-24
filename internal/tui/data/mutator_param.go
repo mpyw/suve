@@ -105,7 +105,7 @@ func (m *paramMutator) Create(
 }
 
 func (m *paramMutator) Update(
-	ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
+	ctx context.Context, key StagedKey, value, typeLabel, description string, base *time.Time, staged, _ bool,
 ) (WriteOutcome, error) {
 	ns, err := m.literalNamespace(key.Namespace)
 	if err != nil {

@@ -517,7 +517,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingApplyAllStore(&writes))
 		stage(t, app)
 
-		result, err := app.StagingApplyAll(false)
+		result, err := app.StagingApplyAll(false, false)
 		require.NoError(t, err)
 		require.Len(t, result.Conflicts, 1)
 		assert.Contains(t, result.Conflicts[0], "Secrets Manager: taken: ")
@@ -537,7 +537,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, stagingApplyAllStore(&writes))
 		stage(t, app)
 
-		result, err := app.StagingApplyAll(true)
+		result, err := app.StagingApplyAll(true, false)
 		require.NoError(t, err)
 		assert.Empty(t, result.Conflicts)
 		assert.Equal(t, 2, result.EntrySucceeded)
@@ -558,7 +558,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 		mockStore.ListEntriesErr = errors.New("list boom")
 		app.stagingStore = mockStore
 
-		result, err := app.StagingApplyAll(false)
+		result, err := app.StagingApplyAll(false, false)
 		require.ErrorContains(t, err, "list boom")
 		assert.Nil(t, result)
 	})
@@ -573,7 +573,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 		app := setupStagingWriteBindingApp(t, provider.Scope{Provider: provider.ProviderAWS}, store)
 		stage(t, app)
 
-		result, err := app.StagingApplyAll(true)
+		result, err := app.StagingApplyAll(true, false)
 		require.NoError(t, err)
 		assert.Equal(t, 2, result.EntryFailed)
 		require.Len(t, result.EntryResults, 2)
@@ -594,7 +594,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 		registry = provider.NewRegistry()
 		registry.Register(provider.ProviderAWS, stagingKindOnlyFactory{kind: provider.KindParam, store: store})
 
-		result, err := app.StagingApplyAll(false)
+		result, err := app.StagingApplyAll(false, false)
 		require.NoError(t, err)
 		assert.Equal(t, 1, result.EntrySucceeded)
 		assert.Equal(t, []string{"/app/new"}, writes)
@@ -610,7 +610,7 @@ func TestApp_StagingApplyAll(t *testing.T) {
 			Value:     lo.ToPtr("s"),
 		}))
 
-		result, err := app.StagingApplyAll(false)
+		result, err := app.StagingApplyAll(false, false)
 		require.NoError(t, err)
 		assert.Equal(t, 1, result.EntrySucceeded)
 		assert.Equal(t, []string{"fresh"}, writes)
@@ -667,7 +667,7 @@ func TestApp_StagingEdit_ShownBase(t *testing.T) {
 			_, err := app.StagingEdit(service, "item", "mine", "", base, "", "")
 			require.NoError(t, err)
 
-			result, err := app.StagingApply(service, false)
+			result, err := app.StagingApply(service, false, false)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"item"}, result.Conflicts)
 		})
@@ -702,4 +702,68 @@ func TestApp_StagingMetadata(t *testing.T) {
 		{Name: "Type", From: "String", To: "SecureString"}, {Name: "Description", From: "old", To: "new"},
 	}, diff.Entries[0].Changes)
 	assert.True(t, diff.Entries[0].Secret, "the staged value is a secret already")
+}
+
+// TestApp_DropTags pins that each binding that writes a new Key Vault version keeps
+// the tags unless it is told to drop them (#1180).
+//
+//nolint:paralleltest // overrides the package-global registry.
+func TestApp_DropTags(t *testing.T) {
+	stage := func(t *testing.T, app *App) {
+		t.Helper()
+
+		_, err := app.StagingEdit("secret", "s", "new", "", "", "", "")
+		require.NoError(t, err)
+	}
+
+	for name, write := range map[string]func(t *testing.T, app *App, dropTags bool){
+		"SecretUpdate": func(t *testing.T, app *App, dropTags bool) {
+			t.Helper()
+
+			_, err := app.SecretUpdate("s", "new", "", dropTags)
+			require.NoError(t, err)
+		},
+		"StagingApply": func(t *testing.T, app *App, dropTags bool) {
+			t.Helper()
+			stage(t, app)
+
+			result, err := app.StagingApply("secret", false, dropTags)
+			require.NoError(t, err)
+			assert.Equal(t, 1, result.EntrySucceeded)
+		},
+		"StagingApplyAll": func(t *testing.T, app *App, dropTags bool) {
+			t.Helper()
+			stage(t, app)
+
+			result, err := app.StagingApplyAll(false, dropTags)
+			require.NoError(t, err)
+			assert.Equal(t, 1, result.EntrySucceeded)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var wrote []string
+
+			recording := func(as string) *providermock.Store {
+				store := stagingExistingSecretStore()
+				store.PutFunc = func(
+					context.Context, string, string, domain.ValueType, string, ...provider.WriteOption,
+				) (domain.Version, error) {
+					wrote = append(wrote, as)
+
+					return domain.Version{ID: "2"}, nil
+				}
+
+				return store
+			}
+
+			scope := provider.Scope{Provider: provider.ProviderAzure, VaultName: "my-vault"}
+			app := setupStagingWriteBindingApp(t, scope, &providermock.TagCarrier{
+				Store: recording("kept"), Dropping: recording("dropped"),
+			})
+
+			write(t, app, false)
+			write(t, app, true)
+			assert.Equal(t, []string{"kept", "dropped"}, wrote)
+		})
+	}
 }

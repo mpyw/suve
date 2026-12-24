@@ -1,0 +1,13 @@
+╭────────────────────────────────────────────────────────╮
+│  Apply staged changes — all                            │
+│                                                        │
+│  Target   azure · vault my-vault · store my-store      │
+│  Changes  2 entries · 1 tag change                     │
+│                                                        │
+│  ▸ [ ] Ignore conflicts                                │
+│    [x] Keep tags and content type (Key Vault)          │
+│                                                        │
+│    [ Apply ]      [ Cancel ]                           │
+│                                                        │
+│  ↑↓: move · space/enter: toggle/confirm · esc: cancel  │
+╰────────────────────────────────────────────────────────╯

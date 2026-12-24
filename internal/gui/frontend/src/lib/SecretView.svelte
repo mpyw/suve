@@ -127,6 +127,9 @@
   let forceDelete = $state(false);
   let modalLoading = $state(false);
   let modalError = $state('');
+  // Whether an immediate update copies the tags and the content type of the current
+  // version (tagsPerVersion only). A staged one leaves that to the apply.
+  let keepTags = $state(true);
   let immediateMode = $state(false); // When false (default), changes are staged
   // When staging is unavailable, every write is immediate (no staging toggle).
   const immediate = $derived(immediateMode || !stagingEnabled);
@@ -262,6 +265,7 @@
     // Pre-fill the current description so an unchanged edit round-trips it.
     editForm = { name: selectedSecret, value: secretDetail.value, description: secretDetail.description ?? '', baseModifiedAt: secretDetail.baseModifiedAt ?? '' };
     shownDescription = editForm.description;
+    keepTags = true;
     modalError = '';
     showEditModal = true;
   }
@@ -280,7 +284,7 @@
       // drops it server-side for providers that ignore it (#767).
       const description = descriptionEnabled ? editForm.description : '';
       if (immediate) {
-        await SecretUpdate(editForm.name, editForm.value, description);
+        await SecretUpdate(editForm.name, editForm.value, description, tagsPerVersion && !keepTags);
         await Promise.all([
           loadSecrets({ prefix, filter, withValue }),
           selectSecret(editForm.name)
@@ -788,6 +792,12 @@
       <label class="checkbox-label immediate-checkbox">
         <input type="checkbox" bind:checked={immediateMode} />
         <span>Apply immediately (skip staging)</span>
+      </label>
+    {/if}
+    {#if immediate && tagsPerVersion}
+      <label class="checkbox-label">
+        <input type="checkbox" bind:checked={keepTags} />
+        <span>Keep tags and content type</span>
       </label>
     {/if}
     <div class="form-actions">

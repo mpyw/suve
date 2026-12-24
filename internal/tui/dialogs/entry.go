@@ -108,6 +108,8 @@ type entryForm struct {
 	value       string
 	description string
 	staged      bool
+	// dropTags is true when the popup's keep-tags checkbox is off.
+	dropTags bool
 
 	// initName/initNamespace/initValue/initDescription snapshot the seeded field
 	// values at construction so the discard guard (#790) can tell a DIRTY form
@@ -349,7 +351,9 @@ func (d *entryForm) Update(msg tea.Msg) (Model, tea.Cmd) {
 		}
 	}
 
-	if d.busy {
+	// The popup opens on a completed form. Any message that reaches that form, such as
+	// a cursor blink, would open the popup again and reset its choices.
+	if d.busy || d.confirming {
 		return d, nil
 	}
 
@@ -472,6 +476,8 @@ func (d *entryForm) beginSubmit() (Model, tea.Cmd) {
 
 	if d.svcCap.HasStaging && !d.stagedOnly {
 		d.confirm = newModeConfirm(d.confirmTitle(), d.staged)
+		d.confirm.asksTags = d.edit && d.svcCap.TagsPerVersion
+		d.confirm.dropTags = d.dropTags
 		d.confirming = true
 
 		return d, nil
@@ -490,6 +496,7 @@ func (d *entryForm) updateConfirm(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch d.confirm.Update(msg) {
 	case confirmExecute:
 		d.staged = d.confirm.staged
+		d.dropTags = d.confirm.dropTags
 		d.confirming = false
 		d.busy = true
 
@@ -582,12 +589,12 @@ func (d *entryForm) submit() tea.Cmd {
 		}
 	}
 
-	edit, base := d.edit, d.baseModifiedAt
+	edit, base, dropTags := d.edit, d.baseModifiedAt, d.dropTags
 	mut, ctx := d.mutator, d.ctx
 
 	return runMutation(func() (data.WriteOutcome, error) {
 		if edit {
-			return mut.Update(ctx, key, value, valueType, description, base, staged)
+			return mut.Update(ctx, key, value, valueType, description, base, staged, dropTags)
 		}
 
 		return mut.Create(ctx, key, value, valueType, description, staged)

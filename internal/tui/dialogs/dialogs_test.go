@@ -44,6 +44,7 @@ type fakeMutator struct {
 	recoveryWindow int
 	tagKey         string
 	base           *time.Time
+	dropTags       bool
 
 	outcome data.WriteOutcome
 
@@ -65,9 +66,9 @@ func (m *fakeMutator) Create(_ context.Context, key data.StagedKey, value, typeL
 }
 
 func (m *fakeMutator) Update(
-	_ context.Context, key data.StagedKey, value, typeLabel, description string, base *time.Time, staged bool,
+	_ context.Context, key data.StagedKey, value, typeLabel, description string, base *time.Time, staged, dropTags bool,
 ) (data.WriteOutcome, error) {
-	m.updateCalled, m.base = true, base
+	m.updateCalled, m.base, m.dropTags = true, base, dropTags
 	m.key, m.value, m.typeLabel, m.description, m.staged = key, value, typeLabel, description, staged
 
 	return m.outcome, m.err
@@ -115,6 +116,10 @@ func awsSecretCap() capability.ServiceCapability {
 		Service: "secret", ItemNoun: "secret", HasTags: true, HasStaging: true, HasRestore: true,
 		HasForceDelete: true, HasRecoveryWindow: true, HasDescription: true,
 	}
+}
+
+func keyVaultCap() capability.ServiceCapability {
+	return capability.ServiceCapability{Service: "secret", ItemNoun: "secret", HasTags: true, TagsPerVersion: true, HasStaging: true}
 }
 
 func gcloudSecretCap() capability.ServiceCapability {
@@ -174,10 +179,11 @@ func clickAt(t *testing.T, hits *hit.Map, id string) tea.MouseClickMsg {
 
 // stubStaging is a controllable data.StagingService for the apply/reset dialog
 // tests: Apply returns a preset result (or a conflict result until conflicts are
-// ignored) and records the ignoreConflicts flag each call was made with.
+// ignored) and records the options of each call.
 type stubStaging struct {
 	service string
 	label   string
+	svcCap  capability.ServiceCapability
 
 	// result is returned by Apply when ignoreConflicts is honored (or always,
 	// when conflict is empty).
@@ -187,7 +193,7 @@ type stubStaging struct {
 	// ignored.
 	conflict data.StagingApplyResult
 
-	applied []bool
+	applied []data.StagingApplyOptions
 
 	// useCase is what ApplyUseCase returns, for a multi-target apply (which
 	// joins every target's use case instead of calling Apply).
@@ -204,13 +210,13 @@ func (s *stubStaging) Service() string { return s.service }
 func (s *stubStaging) Label() string { return s.label }
 
 func (s *stubStaging) Capability() capability.ServiceCapability {
-	return capability.ServiceCapability{}
+	return s.svcCap
 }
 
-func (s *stubStaging) Apply(_ context.Context, ignoreConflicts bool) (data.StagingApplyResult, error) {
-	s.applied = append(s.applied, ignoreConflicts)
+func (s *stubStaging) Apply(_ context.Context, opts data.StagingApplyOptions) (data.StagingApplyResult, error) {
+	s.applied = append(s.applied, opts)
 
-	if !ignoreConflicts && len(s.conflict.Conflicts) > 0 {
+	if !opts.IgnoreConflicts && len(s.conflict.Conflicts) > 0 {
 		return s.conflict, nil
 	}
 
@@ -218,7 +224,7 @@ func (s *stubStaging) Apply(_ context.Context, ignoreConflicts bool) (data.Stagi
 }
 
 // ApplyUseCase returns the preset use case an all-service apply joins.
-func (s *stubStaging) ApplyUseCase(context.Context) (*stagingusecase.ApplyUseCase, error) {
+func (s *stubStaging) ApplyUseCase(context.Context, data.StagingApplyOptions) (*stagingusecase.ApplyUseCase, error) {
 	return s.useCase, nil
 }
 

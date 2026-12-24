@@ -363,11 +363,12 @@ func TestTUIAzureKeyVault_StageApply(t *testing.T) {
 	tm.Send(tuiKeyRune('2'))
 	waitForTUIScreen(t, tm, updateName)
 
-	// Open the apply-all confirmation dialog ("A"), focus the Apply action (Down),
-	// and confirm (Enter) — the same choreography the AWS TUI apply e2e drives.
+	// Open the apply-all confirmation dialog ("A"), focus the Apply action, and
+	// confirm (Enter). Key Vault has one more checkbox than AWS above that action.
 	tm.Send(tuiKeyRune('A'))
-	waitForTUIScreen(t, tm, "Ignore conflicts")
+	waitForTUIScreen(t, tm, "Keep tags")
 
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 

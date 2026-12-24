@@ -198,7 +198,7 @@ func TestParamMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit", func(t *testing.T) {
 		mut, st := newParamMutator(t, mutatorExistingParamStore("old"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "new", "String", "", nil, true)
+		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "new", "String", "", nil, true, false)
 		require.NoError(t, err)
 		assert.False(t, out.Skipped)
 
@@ -210,7 +210,7 @@ func TestParamMutator_StagedRoundTrip(t *testing.T) {
 	t.Run("edit matching current value is skipped", func(t *testing.T) {
 		mut, _ := newParamMutator(t, mutatorExistingParamStore("same"))
 
-		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "same", "String", "", nil, true)
+		out, err := mut.Update(ctx, StagedKey{Name: "/app/EXISTS"}, "same", "String", "", nil, true, false)
 		require.NoError(t, err)
 		assert.True(t, out.Skipped, "editing to the live value stages nothing")
 	})
@@ -298,7 +298,7 @@ func TestParamMutator_StagedEditValueType(t *testing.T) {
 	t.Run("explicit type is stored", func(t *testing.T) {
 		mut, st := newParamMutator(t, mutatorExistingParamStore("old"))
 
-		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingParamName}, "new", "SecureString", "", nil, true)
+		_, err := mut.Update(ctx, StagedKey{Name: mutatorExistingParamName}, "new", "SecureString", "", nil, true, false)
 		require.NoError(t, err)
 
 		entry, err := st.GetEntry(ctx, staging.ServiceParam, staging.EntryKey{Name: mutatorExistingParamName})
@@ -320,7 +320,7 @@ func TestParamMutator_StagedEditValueType(t *testing.T) {
 		_, err := mut.Create(ctx, StagedKey{Name: "/app/NEW"}, "v1", "SecureString", "", true)
 		require.NoError(t, err)
 
-		_, err = mut.Update(ctx, StagedKey{Name: "/app/NEW"}, "v2", "", "", nil, true)
+		_, err = mut.Update(ctx, StagedKey{Name: "/app/NEW"}, "v2", "", "", nil, true, false)
 		require.NoError(t, err)
 
 		entry, err := st.GetEntry(ctx, staging.ServiceParam, staging.EntryKey{Name: "/app/NEW"})
@@ -604,7 +604,7 @@ func TestMutator_UpdateTakesShownBase(t *testing.T) {
 			modified = modified.Add(time.Nanosecond)
 
 			mut, st := tt.mutator(t, remote)
-			_, err = mut.Update(t.Context(), StagedKey{Name: "item"}, "mine", "", "", detail.Modified, true)
+			_, err = mut.Update(t.Context(), StagedKey{Name: "item"}, "mine", "", "", detail.Modified, true, false)
 			require.NoError(t, err)
 
 			entry, err := st.GetEntry(t.Context(), tt.service, staging.EntryKey{Name: "item"})

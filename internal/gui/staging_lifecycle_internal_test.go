@@ -124,7 +124,7 @@ func (f stagingLifecycleGUI) Do(_ context.Context, command, value string) error 
 	case command == "directCreate":
 		_, err = f.SecretCreate(name, value, "")
 	case command == "directUpdate":
-		_, err = f.SecretUpdate(name, value, "")
+		_, err = f.SecretUpdate(name, value, "", false)
 	case command == "directDelete" && isParam:
 		_, err = f.ParamDelete(name, "")
 	case command == "directDelete":
@@ -137,9 +137,9 @@ func (f stagingLifecycleGUI) Do(_ context.Context, command, value string) error 
 }
 
 func (f stagingLifecycleGUI) Apply(_ context.Context, force bool) (lifecycletest.Applied, error) {
-	apply := func() (*StagingApplyResult, error) { return f.StagingApply(f.service, force) }
+	apply := func() (*StagingApplyResult, error) { return f.StagingApply(f.service, force, false) }
 	if f.together {
-		apply = func() (*StagingApplyResult, error) { return f.StagingApplyAll(force) }
+		apply = func() (*StagingApplyResult, error) { return f.StagingApplyAll(force, false) }
 	}
 
 	result, err := apply()

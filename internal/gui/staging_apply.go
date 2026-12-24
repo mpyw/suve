@@ -16,9 +16,11 @@ import (
 	stagingusecase "github.com/mpyw/suve/internal/usecase/staging"
 )
 
-// StagingApply applies staged changes for a service.
-func (a *App) StagingApply(service string, ignoreConflicts bool) (*StagingApplyResult, error) {
-	uc, err := a.stagingApplyUseCase(a.currentScope(), service)
+// StagingApply applies staged changes for a service. With dropTags, a value change
+// of a service with per-version tags does not copy the tags and the content type
+// of the current version.
+func (a *App) StagingApply(service string, ignoreConflicts, dropTags bool) (*StagingApplyResult, error) {
+	uc, err := a.stagingApplyUseCase(a.currentScope(), service, dropTags)
 	if err != nil {
 		return nil, err
 	}
@@ -46,8 +48,8 @@ func (a *App) StagingApply(service string, ignoreConflicts bool) (*StagingApplyR
 // applied, so a conflict in one service leaves every service unapplied and
 // staged. Like StagingApply, a conflict rejection or a per-entry failure returns
 // the populated result with a nil error; only a hard failure (nothing applied,
-// nothing to show) is an error.
-func (a *App) StagingApplyAll(ignoreConflicts bool) (*StagingApplyResult, error) {
+// nothing to show) is an error. dropTags is that of StagingApply.
+func (a *App) StagingApplyAll(ignoreConflicts, dropTags bool) (*StagingApplyResult, error) {
 	sc := a.currentScope()
 
 	uc := &stagingusecase.GlobalApplyUseCase{}
@@ -68,7 +70,7 @@ func (a *App) StagingApplyAll(ignoreConflicts bool) (*StagingApplyResult, error)
 			continue
 		}
 
-		svc, err := a.stagingApplyUseCase(sc, string(service))
+		svc, err := a.stagingApplyUseCase(sc, string(service), dropTags)
 		if err != nil {
 			return nil, err
 		}
@@ -107,13 +109,13 @@ func (a *App) stagingHasChanges(sc provider.Scope, service staging.Service) (boo
 
 // stagingApplyUseCase builds the per-service apply use case over the service's
 // staging store and strategy, both resolved from the same snapshotted scope.
-func (a *App) stagingApplyUseCase(sc provider.Scope, service string) (*stagingusecase.ApplyUseCase, error) {
+func (a *App) stagingApplyUseCase(sc provider.Scope, service string, dropTags bool) (*stagingusecase.ApplyUseCase, error) {
 	store, err := a.getStagingStoreScoped(sc, kindForService(service))
 	if err != nil {
 		return nil, err
 	}
 
-	strategy, err := a.strategyAsScoped[staging.ApplyStrategy](sc, service)
+	strategy, err := a.serviceApplyStrategyScoped(sc, service, dropTags)
 	if err != nil {
 		return nil, err
 	}
