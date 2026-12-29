@@ -5,7 +5,6 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "resolveJsonModule": true,
-    "baseUrl": ".",
     "allowJs": true,
     "checkJs": true,
     "isolatedModules": true,
@@ -13,6 +12,12 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true
   },
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper",
+      "include": ["src/**/*"]
+    }
+  ],
   "include": [
     "src/**/*.d.ts",
     "src/**/*.ts",

@@ -20,13 +20,14 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "^1.66.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "monocart-coverage-reports": "^3.3.1",
     "svelte": "^5.61.0",
-    "svelte-check": "^4.8.0",
+    "svelte-check": "^4.8.2",
     "tslib": "^2.9.1",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.3"
   },
   "dependencies": {
