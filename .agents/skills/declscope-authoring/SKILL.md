@@ -3,14 +3,14 @@ name: declscope-authoring
 description: "Write or change Go code in a repository that runs declscope, which shows as a .declscope.y*ml or baseline file, //declscope: comments, or declscope in CI. Read this before adding, naming or moving a declaration, a helper that several files use, or a test. Read it too before splitting a file, writing a //declscope: directive, or acting on a declscope diagnostic. Covers where code belongs, naming it accurately, and fixes that hide a problem."
 license: MIT
 x-embedded-by: declscope
-x-embedded-version: 0.28.0
-x-embedded-at: "2026-12-17T09:57:23Z"
-x-embedded-digest: "sha256:088cec2c2b5120bad2b8ecbd67c7d4527c8af3fbd7568c05ebbe39d2bcd18ef7"
+x-embedded-version: 0.28.2
+x-embedded-at: "2027-01-02T01:46:07Z"
+x-embedded-digest: "sha256:8a40898f8db47a09d94e092a6f5d41f89012d5ad6ce91811d880d3b424ebe1fd"
 ---
 
 # Writing code under declscope
 
-Written against **declscope 0.28.0**. Check the version first with `declscope -V=full`: this describes how that release behaves, not how an older one does.
+Written against **declscope 0.28.2**. Check the version first with `declscope -V=full`: this describes how that release behaves, not how an older one does.
 
 This skill is for everyday work in a repository that already runs declscope. Introducing it, choosing its configuration, and clearing the whole repository's baseline are in [declscope-adoption](../declscope-adoption/SKILL.md), installed beside this one. Changing one package whose findings are baselined, including clearing its entries, is in [Changing a package that has a baseline](#changing-a-package-that-has-a-baseline). What each directive and config key means is in [the README](https://github.com/mpyw/declscope#readme).
 
@@ -19,6 +19,8 @@ This skill is for everyday work in a repository that already runs declscope. Int
 ## The model
 
 A file is a namespace. Its name comes from the file name: `user_repository.go` is `userRepository`. A `//declscope:namespace` above the package clause names it instead.
+
+**Keep the file name and the namespace in step.** The file name tells a reader what the namespace is about. When you change one, ask whether the other must change too. declscope does not report every mismatch, so check it yourself. See [Common changes](#common-changes).
 
 | Declaration | Scope by default | Who may use it |
 | --- | --- | --- |
@@ -179,11 +181,13 @@ In a non-interactive run, do not stop. Take the step this table gives, and say i
 | Add a method to a type, in another file | The method takes its own file's namespace. Each private field it reads is reported at the field, in the type's file | Put the method in the type's file. If the two files are one unit, give the method's file the type's namespace with `//declscope:namespace`. Do not widen the fields |
 | Add a field that another file reads | Under a `//declscope:shared` type it is shared already. With nothing stated, the use is reported | When the type is unexported and other files spell it, write `//declscope:shared` on the type. See [Shared structs: private fields](#shared-structs-private-fields). Otherwise, exported types included, write `//declscope:shared // <who reads it>` on each field that is read, however many there are |
 | Move code between files | Its namespace changes, and under the naming rule, so does the name it must carry | Move its tests with it, and reread each `// reason` that names a file. Under the naming rule, rename it to carry the new namespace |
+| Rename the concept a file is about, such as `User` to `Account` in `user.go` | The file keeps its old namespace. Without the naming rule, nothing is reported | Consider renaming the file and its test files too |
+| Rename a file, or change its `//declscope:namespace` | A file with the directive keeps that namespace when it is renamed. Without one, its namespace changes with the file name | Check whether the other must change too. Then check the names in the file, its test files, and each `// reason` that names the file |
 | Split a file | Each new file is a new namespace, so calls between the halves are reported | Split along a real boundary. If the halves are one unit, give them one `//declscope:namespace` |
 | Export a name to get past a report | An exported name takes shared scope, so the report goes away | Do not. In `internal/`, `declscope shrink` reports it. Elsewhere it becomes public API |
 | Add a helper used only by generated code | Generated files are not read. The `surplus` rule stands down in a package holding one, so nothing is reported | Nothing to write. Never put directives in generated files, since they are not read. An ignore would silence nothing |
 
-In a package whose findings are baselined, a `//declscope:namespace` on an existing file, or moving or splitting existing code, changes baseline keys. Do it only when you can finish what comes back. See [Changing a package that has a baseline](#changing-a-package-that-has-a-baseline).
+In a package whose findings are baselined, a `//declscope:namespace` on an existing file changes baseline keys. So does renaming, moving or splitting existing code or files. Do it only when you can finish what comes back. See [Changing a package that has a baseline](#changing-a-package-that-has-a-baseline).
 
 ## Name a test file for the code it calls
 

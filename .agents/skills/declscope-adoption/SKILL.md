@@ -3,14 +3,14 @@ name: declscope-adoption
 description: Adopt declscope on an existing Go codebase and drive its diagnostics to zero. Read this when introducing declscope to a repository, when choosing its configuration, when running declscope shrink for the first time, or when clearing a declscope baseline. Covers sizing each rule before enabling it, reading the diagnostics as structure, the remedy for each shape, and the measurement traps that produce false confidence. For writing new code in a repository that already runs declscope, use declscope-authoring.
 license: MIT
 x-embedded-by: declscope
-x-embedded-version: 0.28.0
-x-embedded-at: "2026-12-17T09:57:23Z"
-x-embedded-digest: "sha256:bf14e6f42bccbe16fd89ad1ed2aac6b9e47bf1ce357c7b2c980598c6cbb2e233"
+x-embedded-version: 0.28.2
+x-embedded-at: "2027-01-02T01:46:07Z"
+x-embedded-digest: "sha256:7bb423318edd9406b1fe137606ba936678bc1fbc8aa3e73c7f21d00282a5a041"
 ---
 
 # Adopting declscope
 
-Written against **declscope 0.28.0**. Check the version first with `declscope -V=full`: this describes how that release behaves, not how an older one does.
+Written against **declscope 0.28.2**. Check the version first with `declscope -V=full`: this describes how that release behaves, not how an older one does.
 
 **Read [the README](https://github.com/mpyw/declscope#readme) before the first decision.** This skill covers what to do about the diagnostics. What each directive means, and what the config accepts, is there.
 
